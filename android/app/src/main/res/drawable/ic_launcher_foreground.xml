@@ -1,0 +1,8 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <inset android:inset="13%">
+            <bitmap android:src="@drawable/ic_launcher_logo" android:gravity="fill" />
+        </inset>
+    </item>
+    <item android:drawable="@drawable/ic_dictionary_badge" />
+</layer-list>

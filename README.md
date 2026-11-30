@@ -37,3 +37,47 @@ and colleagues, Demonext (ANR-17-CE23-0005), [CC BY-SA 4.0](https://creativecomm
 The `calmement` example also uses the documented family in French Wiktionary
 ([calmement](https://fr.wiktionary.org/wiki/calmement) and
 [calme](https://fr.wiktionary.org/wiki/calme), CC BY-SA 4.0).
+
+## Android app
+
+`android/` holds a standalone dictionary app built on the same lookup code as the
+Zabankhan reader. It downloads shards from this repository's GitHub Pages site on
+demand and caches them. Open **Offline** and tap **Download for offline use**
+to save the dictionary and French definitions. The current packs take about
+170 MB on disk. A complete download stays available without checking the network.
+To fetch a newer edition, delete the downloads in the app and download again.
+
+French verb entries link to Reverso's online conjugation page. Dictionary lookup
+does not depend on Reverso.
+
+```sh
+cd android
+JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew testDebugUnitTest assembleDebug
+```
+
+### Android builds and releases
+
+The **Android** GitHub Actions workflow tests and builds changes under `android/`.
+Download the debug APK from its workflow artifacts for development.
+
+For a signed release, configure these repository Actions secrets:
+
+- `ANDROID_KEYSTORE_BASE64`: Base64-encoded release keystore.
+- `ANDROID_KEYSTORE_PASSWORD`: Keystore password.
+- `ANDROID_KEY_ALIAS`: Signing alias.
+- `ANDROID_KEY_PASSWORD`: Signing-key password.
+
+Keep a secure backup of the keystore and passwords: future updates need the same
+key. Never commit signing material. Local release builds use the same credentials
+through environment variables, with `ANDROID_KEYSTORE_PATH` pointing to the key.
+Without that variable, `assembleRelease` builds an unsigned APK.
+
+Update `APP_VERSION_NAME` and increment `APP_VERSION_CODE` in
+`android/gradle.properties`, update `android/RELEASE_NOTES.md`, then push an
+`android-v<APP_VERSION_NAME>` tag on the committed source. The workflow tests the
+app, builds and verifies the signed APK, and publishes it with SHA-256 checksums.
+Android releases do not replace the dictionary-data release marked Latest.
+
+A release APK cannot update an installed debug build because their signing keys
+differ. Uninstalling the debug app removes downloaded packs, recent words and
+settings. Keep the release key unchanged for subsequent updates in place.
