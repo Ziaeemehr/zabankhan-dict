@@ -1,5 +1,7 @@
 Standalone French dictionary for Persian speakers, Android 7.0 or later.
 
+Fixed French search previews: switching to Français now loads French definitions online or from cache. Entries without French definitions display an explicit message instead of English text.
+
 - Download all dictionary packs once (about 170 MB) for offline search, definitions and word families.
 - Persian, English and French views, tappable French words, recent words and text selection from other apps.
 - Reverso conjugation links for verbs.

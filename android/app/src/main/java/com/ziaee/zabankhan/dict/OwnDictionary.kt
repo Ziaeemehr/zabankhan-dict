@@ -623,7 +623,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
         }
     }
 
-    suspend fun search(prefix: String, lang: LanguageSpec, limit: Int = 30): List<Entry> = withContext(Dispatchers.IO) {
+    suspend fun search(prefix: String, lang: LanguageSpec, limit: Int = 30, target: String = Languages.ENGLISH.code): List<Entry> = withContext(Dispatchers.IO) {
         if (!lang.ownDictionaryAvailable || prefix.isBlank() || limit <= 0) return@withContext emptyList()
         mutex.withLock {
             val index = index(lang)
@@ -662,8 +662,23 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
             val supplemental = monolingualEntries(lang, candidates).excludeOtherSpellings(allRedirects, chosenRedirects)
                 .missingHeadwords(exact + exactRedirects + prefixMatches)
             val direct = exact.sortedWith(compareByDescending<Entry> { dictionarySpelling(it.word) in spellings }.thenBy { it.rank })
-            (direct + supplemental + exactRedirects.sortedBy { it.rank } + prefixMatches.sortedBy { it.rank })
+            val matches = (direct + supplemental + exactRedirects.sortedBy { it.rank } + prefixMatches.sortedBy { it.rank })
                 .distinctBy { it.id }.take(limit)
+            if (target != lang.code) return@withLock matches
+            val words = matches.map { it.word }.distinct()
+            val definitions = monolingualEntries(lang, words).groupBy { DictionaryHeadword(it.word, it.pos) }
+            val learners = try { learnerEntries(lang, words) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { emptyList() }
+            val learnerByWord = learners.associateBy { DictionaryHeadword(it.word, it.pos) }
+            matches.map { entry ->
+                val headword = DictionaryHeadword(entry.word, entry.pos)
+                entry.copy(
+                    learner = learnerByWord[headword] ?: entry.learner,
+                    monolingualDefinitions = definitions[headword]?.flatMap { it.senses }
+                        ?.ifEmpty { entry.monolingualDefinitions } ?: entry.monolingualDefinitions,
+                )
+            }
         }
     }
     suspend fun downloadAll(lang: LanguageSpec, onProgress: (done: Int, total: Int) -> Unit) = withContext(Dispatchers.IO) {

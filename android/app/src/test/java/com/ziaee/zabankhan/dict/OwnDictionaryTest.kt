@@ -18,6 +18,47 @@ import kotlin.test.assertFails
 class OwnDictionaryTest {
 
 
+    @Test fun frenchSearchPreviewsLoadOnDemandMatchPartOfSpeechAndStayCached() = runTest {
+        val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-french-preview-${Random.nextLong()}"
+        val fs = FileSystem.SYSTEM
+        val lang = Languages.FRENCH
+        var offline = false
+        var offlineRequests = 0
+        val http = HttpClient(MockEngine { request ->
+            if (offline) { offlineRequests++; error("Cached French previews must not need network") }
+            val path = request.url.encodedPath
+            when {
+                path.endsWith("/index.json") -> {
+                    val format = if ("/v2/" in path) 2 else 1
+                    respond("""{"lang":"fr","format":$format,"version":1,"shards":["so"]}""")
+                }
+                "/v2/" in path -> respond("""{"entries":[[1,"soir","noun",5,"","m","",[["evening","عصر"]]],
+                    [2,"soir","verb",1,"","","",[["to suit",""]]],
+                    [3,"soirée","noun",4,"","f","",[["evening party",""]]],
+                    [4,"soirée arrosée","noun",1,"","f","",[["drunken evening",""]]]]}""")
+                "/learner/" in path -> respond("""{"entries":[{"word":"soir","pos":"noun","senses":[{"d":"Fin de la journée."}]}]}""")
+                else -> respond("""{"entries":[{"word":"soir","pos":"verb","senses":[{"definition":"Variante de seoir."}]},
+                    {"word":"soirée","pos":"noun","senses":[{"definition":"Période avant la nuit."}]}]}""")
+            }
+        })
+        try {
+            val dictionary = OwnDictionary(http, root, fs, readAsset = ::bundled)
+            val french = dictionary.search("soir", lang, target = lang.code)
+            assertEquals(listOf("Fin de la journée.", "Variante de seoir.", "Période avant la nuit.", ""),
+                french.map { it.shortMeaning(lang.code, lang) })
+            assertEquals("evening", french.first().wordFamilyMeaning(Languages.ENGLISH.code, lang))
+            assertEquals("عصر", french.first().wordFamilyMeaning(Languages.PERSIAN.code, lang))
+            assertEquals("drunken evening", french.last().wordFamilyMeaning(Languages.ENGLISH.code, lang))
+            offline = true
+            val restarted = OwnDictionary(http, root, fs, readAsset = ::bundled)
+            assertEquals(french, restarted.search("soir", lang, target = lang.code))
+            assertEquals(0, offlineRequests)
+        } finally {
+            http.close()
+            fs.deleteRecursively(root, mustExist = false)
+        }
+    }
+
     @Test fun learnerPackDecodesFullAndMinimalEntries() {
         val entries = decodeLearnerShard(Json.parseToJsonElement("""{"entries":[{"word":"abandonner","pos":"verb","senses":[{"d":"Renoncer.","ex":"Il abandonne.","reg":"familier","syn":["quitter"],"ant":["continuer"]}],"more":["Cesser de soutenir."],"phrases":[{"p":"abandonner à","d":"Laisser."}],"pattern":"abandonner qqn","note":"Attention.","family":["abandon"]},{"word":"abri","pos":"noun","senses":[{"d":"Lieu protégé."}]}]}"""))
         assertEquals(2, entries.size)

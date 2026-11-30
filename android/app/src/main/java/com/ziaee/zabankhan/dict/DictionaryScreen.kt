@@ -66,12 +66,14 @@ fun DictionaryScreen(
     val prefs = LocalContext.current.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     var recent by remember { mutableStateOf(prefs.getString("recent", "").orEmpty().lines().filter(String::isNotBlank)) }
 
-    LaunchedEffect(query) {
+    LaunchedEffect(query, target) {
         if (query.isBlank()) { results = emptyList(); searchFailed = false; searching = false; return@LaunchedEffect }
-        delay(300)
         searching = true
         searchFailed = false
-        try { results = dictionary.search(query, lang) }
+        try {
+            delay(300)
+            results = dictionary.search(query, lang, target = target)
+        }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { results = emptyList(); searchFailed = true }
         finally { searching = false }
@@ -161,7 +163,7 @@ fun DictionaryScreen(
                             onClear = { recent = emptyList(); prefs.edit().remove("recent").apply() })
                         else -> LazyColumn(Modifier.fillMaxSize()) {
                             items(results, key = { it.id }) { entry ->
-                                ResultRow(entry, target) { history = listOf(DictionaryHeadword(entry.word, entry.pos)) }
+                                ResultRow(entry, lang, target) { history = listOf(DictionaryHeadword(entry.word, entry.pos)) }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
@@ -205,24 +207,25 @@ private fun TargetPicker(lang: LanguageSpec, target: String, onChange: (String) 
 }
 
 @Composable
-private fun ResultRow(entry: Entry, target: String, onClick: () -> Unit) {
+private fun ResultRow(entry: Entry, lang: LanguageSpec, target: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 13.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(entry.word, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             if (entry.ipa.isNotBlank()) Text(entry.ipa, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val pos = posLabel(entry.pos)
-        val summary = entry.shortMeaning(target)
+        val summary = entry.shortMeaning(target, lang).ifBlank {
+            if (target == lang.code) stringResource(R.string.french_definition_unavailable) else ""
+        }
         Text(pos, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        MeaningText(summary, target, Modifier.fillMaxWidth(), small = true)
+        MeaningText(summary, target, Modifier.fillMaxWidth(), small = true, maxLines = 2)
     }
 }
 
-private fun Entry.shortMeaning(target: String): String = when (target) {
-    Languages.PERSIAN.code -> persian.firstOrNull() ?: en.firstOrNull().orEmpty()
-    Languages.ENGLISH.code -> en.firstOrNull().orEmpty()
-    else -> learner?.senses?.firstOrNull()?.definition ?: monolingualDefinitions.firstOrNull()?.definition ?: en.firstOrNull().orEmpty()
-}
+internal fun Entry.shortMeaning(target: String, lang: LanguageSpec): String =
+    wordFamilyMeaning(target, lang).ifBlank {
+        if (target == Languages.PERSIAN.code) en.firstOrNull().orEmpty() else ""
+    }
 
 @Composable
 private fun posLabel(pos: String): String = when (pos.lowercase()) {
@@ -367,9 +370,9 @@ private fun NumberedSense(index: Int, content: @Composable ColumnScope.() -> Uni
 }
 
 @Composable
-private fun MeaningText(text: String, target: String, modifier: Modifier = Modifier, small: Boolean = false) {
+private fun MeaningText(text: String, target: String, modifier: Modifier = Modifier, small: Boolean = false, maxLines: Int = Int.MAX_VALUE) {
     val persian = target == Languages.PERSIAN.code && text.any { it in '\u0600'..'\u06ff' }
-    Text(text, modifier, style = (if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge).copy(
+    Text(text, modifier, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = (if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge).copy(
         textDirection = if (persian) TextDirection.Rtl else TextDirection.Ltr,
         textAlign = if (persian) TextAlign.Right else TextAlign.Left,
         lineHeight = if (small) 24.sp else 30.sp),
@@ -423,7 +426,7 @@ private fun MonolingualSenses(entry: Entry, lang: LanguageSpec, speak: (String) 
                 }
                 (listOf(learner.pattern, learner.note).filter(String::isNotBlank) + learner.more).forEach { Tap(it, lang, onSearch) }
             } else if (entry.monolingualDefinitions.isEmpty()) {
-                Text(stringResource(R.string.own_no_entry), style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(R.string.french_definition_unavailable), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else entry.monolingualDefinitions.forEachIndexed { index, sense ->
                 NumberedSense(index) {
