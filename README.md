@@ -57,6 +57,23 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew testDebugUnitTest assembleDebug
 
 ### Android builds and releases
 
+Build and install over Wi-Fi from the repository root:
+
+```sh
+scripts/install.sh debug
+scripts/install.sh release
+# Override the phone address (or use ANDROID_SERIAL for a connected device):
+PHONE_IP=192.168.1.71:5555 scripts/install.sh debug
+```
+
+The installer uses the reader's saved `~/.android/zabankhan-phone-ip`, falling
+back to `192.168.1.71`. Connect USB once and run `adb tcpip 5555` to enable that
+port. Alternatively, pair Android Wireless debugging with `adb pair`, then set
+`PHONE_IP` to its connection IP and port. Both devices must be on the same network.
+Release installation requires the signing environment variables below.
+The script preserves data on compatible updates and never uninstalls an app.
+Run `bash scripts/test-install.sh` for installer checks using fake adb and Gradle.
+
 The **Android** GitHub Actions workflow tests and builds changes under `android/`.
 Download the debug APK from its workflow artifacts for development.
 

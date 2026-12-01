@@ -30,6 +30,10 @@ fun normalizeDictionaryQuery(value: String): String = buildString {
     }
 }.trim().split(Regex("\\s+")).filter(String::isNotEmpty).joinToString(" ")
 
+private fun normalizePersianSearch(value: String): String = normalizeDictionaryQuery(value)
+    .replace('ي', 'ی').replace('ى', 'ی').replace('ك', 'ک').replace('\u200c', ' ')
+    .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
 /** Exact query first, followed by headword candidates with known leading articles removed. */
 fun dictionaryLookupCandidates(value: String, lang: LanguageSpec): List<String> =
     dictionarySpellings(value, lang).map(::normalizeDictionaryQuery).distinct()
@@ -271,6 +275,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
     private val checkedIndexes = mutableSetOf<String>()
+    private val persianSearch = mutableMapOf<String, List<Pair<Entry, List<String>>>>()
     private val checkedPacks = mutableSetOf<String>()
     private val adverbLinks = mutableMapOf<String, Map<DictionaryHeadword, List<DictionaryHeadword>>>()
     private val negationLinks = mutableMapOf<String, Map<DictionaryHeadword, Pair<DictionaryHeadword, Boolean>>>()
@@ -626,6 +631,20 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
     suspend fun search(prefix: String, lang: LanguageSpec, limit: Int = 30, target: String = Languages.ENGLISH.code): List<Entry> = withContext(Dispatchers.IO) {
         if (!lang.ownDictionaryAvailable || prefix.isBlank() || limit <= 0) return@withContext emptyList()
         mutex.withLock {
+            if (prefix.any { it in '\u0600'..'\u06ff' }) {
+                val query = normalizePersianSearch(prefix)
+                if (query.isBlank()) return@withLock emptyList()
+                val entries = persianSearch[lang.code] ?: decodeDictionaryShard(
+                    json.parseToJsonElement(readAsset("${lang.code}/dictionary_persian_search.json")), emptyList()
+                ).entries.map { entry ->
+                    entry to entry.persian.flatMap { it.split(Regex("[،؛,;()]")) }
+                        .map(::normalizePersianSearch).filter(String::isNotBlank)
+                }.also { persianSearch[lang.code] = it }
+                return@withLock entries.filter { (_, meanings) -> meanings.any { " $it".contains(" $query") } }
+                    .sortedWith(compareBy<Pair<Entry, List<String>>> { (_, meanings) -> query !in meanings }
+                        .thenBy { it.first.rank }.thenBy { it.first.word })
+                    .take(limit).map { it.first }
+            }
             val index = index(lang)
             val spellings = dictionarySpellings(prefix, lang)
             val loadedShards = mutableMapOf<String, DictionaryShard>()

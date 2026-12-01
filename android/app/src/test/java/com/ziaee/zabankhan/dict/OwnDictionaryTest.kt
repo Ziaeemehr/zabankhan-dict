@@ -18,6 +18,48 @@ import kotlin.test.assertFails
 class OwnDictionaryTest {
 
 
+    @Test fun persianSearchFindsFrenchHeadwordsOfflineAndNormalizesKeyboardVariants() = runTest {
+        val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-persian-${Random.nextLong()}"
+        val fs = FileSystem.SYSTEM
+        val lang = Languages.FRENCH.copy(monolingualPackId = null, learnerPackId = null)
+        fs.createDirectories(root / "fr" / "v2")
+        fs.write(root / "fr" / "v2" / "index.json") {
+            writeUtf8("""{"lang":"fr","format":2,"version":1,"shards":[]}""")
+        }
+        val http = HttpClient(MockEngine { respond("offline", HttpStatusCode.ServiceUnavailable) })
+        try {
+            val dictionary = OwnDictionary(http, root, fs, readAsset = { path ->
+                if (path == "fr/dictionary_persian_search.json")
+                    """{"entries":[[1,"univers","noun",5,"","","",[["universe","جهان هستی"]]],
+                    [2,"monde","noun",4,"","","",[["world","جهان"]]],
+                    [3,"livre","noun",5,"","","",[["book","کتاب"]]],
+                    [4,"espace","noun",4,"","","",[["space","فضا؛ کیهان"]]],
+                    [5,"aller","verb",5,"","","",[["go","می‌رود"]]]]}"""
+                else bundled(path)
+            })
+            assertEquals(listOf("monde", "univers"), dictionary.search("جهان", lang).map { it.word })
+            assertEquals(listOf("monde"), dictionary.search("جهان", lang, limit = 1).map { it.word })
+            assertEquals("livre", dictionary.search("كِتاب", lang).single().word)
+            assertEquals("espace", dictionary.search("كيهان", lang).single().word)
+            assertEquals("aller", dictionary.search("می رود", lang).single().word)
+            assertTrue(dictionary.search("ناشناخته", lang).isEmpty())
+            assertTrue(dictionary.search("جهان", lang, limit = 0).isEmpty())
+        } finally {
+            http.close()
+            fs.deleteRecursively(root, mustExist = false)
+        }
+    }
+
+    @Test fun bundledPersianSearchFindsMondeWithoutNetwork() = runTest {
+        val http = HttpClient(MockEngine { error("Persian previews must work offline") })
+        try {
+            val dictionary = OwnDictionary(http, FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "unused-persian-search", readAsset = ::bundled)
+            val matches = dictionary.search("جهان", Languages.FRENCH, target = Languages.PERSIAN.code)
+            assertTrue(matches.any { it.word == "monde" && it.persian.any { meaning -> "جهان" in meaning } })
+            assertEquals(matches.size, matches.map { it.id }.distinct().size)
+        } finally { http.close() }
+    }
+
     @Test fun frenchSearchPreviewsLoadOnDemandMatchPartOfSpeechAndStayCached() = runTest {
         val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-french-preview-${Random.nextLong()}"
         val fs = FileSystem.SYSTEM

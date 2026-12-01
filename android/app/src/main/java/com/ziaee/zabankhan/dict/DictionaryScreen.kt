@@ -66,6 +66,9 @@ fun DictionaryScreen(
     val prefs = LocalContext.current.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     var recent by remember { mutableStateOf(prefs.getString("recent", "").orEmpty().lines().filter(String::isNotBlank)) }
 
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+
     LaunchedEffect(query, target) {
         if (query.isBlank()) { results = emptyList(); searchFailed = false; searching = false; return@LaunchedEffect }
         searching = true
@@ -82,6 +85,8 @@ fun DictionaryScreen(
         lookup = null
         lookupFailed = false
         val entry = selected ?: return@LaunchedEffect
+        focus.clearFocus(force = true)
+        keyboard?.hide()
         recent = (listOf(entry.word) + recent.filter { it != entry.word }).take(30)
         prefs.edit().putString("recent", recent.joinToString("\n")).apply()
         lookup = try {
@@ -95,8 +100,6 @@ fun DictionaryScreen(
         }
     }
     val keyboardVisible = WindowInsets.isImeVisible
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focus = LocalFocusManager.current
     // Let Android dismiss the IME before the dictionary consumes system Back.
     BackHandler(enabled = selected != null && !keyboardVisible) { history = history.dropLast(1) }
     fun back() {
