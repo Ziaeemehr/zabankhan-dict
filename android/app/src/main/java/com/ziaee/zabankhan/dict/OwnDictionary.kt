@@ -813,6 +813,46 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
     }
 
 
+    /**
+     * Copies packs the Zabankhan app already downloaded, without touching the network. Copies shard by shard so
+     * memory stays small; a shard Zabankhan lacks is left for the normal download. Returns true if anything was copied.
+     */
+    suspend fun adoptPeerPacks(lang: LanguageSpec, onProgress: (done: Int, total: Int) -> Unit): Boolean =
+        withContext(Dispatchers.IO) { mutex.withLock {
+            val bilingual = "${lang.code}/v2"
+            val dirs = listOf(bilingual) + listOfNotNull(lang.monolingualPackId, lang.learnerPackId).map { "$it/v1" }
+            val plans = dirs.mapNotNull { dir ->
+                val raw = readPeer("$dir/index.json") ?: return@mapNotNull null
+                val keys = runCatching {
+                    if (dir == bilingual) decodeBilingualIndex(raw, lang).downloadKeys
+                    else decodeIndex(raw, lang, 1)["shards"].stringList()
+                }.getOrNull()?.distinct() ?: return@mapNotNull null
+                val base = root.resolve(dir)
+                val version = runCatching { json.parseToJsonElement(raw).jsonObject["version"] }.getOrNull()
+                val own = read(base / "index.json")?.let { runCatching { json.parseToJsonElement(it).jsonObject["version"] }.getOrNull() }
+                if (version == null || version == JsonNull) return@mapNotNull null
+                val missing = if (own == version) keys.filterNot { fs.exists(base / "$it.json") } else keys
+                if (missing.isEmpty()) null else Triple(dir, raw, missing).also {
+                    if (own != version) fs.deleteRecursively(base, mustExist = false)
+                }
+            }
+            val total = plans.sumOf { it.third.size }
+            if (total == 0) return@withLock false
+            var done = 0
+            var copied = false
+            onProgress(0, total)
+            for ((dir, raw, missing) in plans) {
+                val base = root.resolve(dir)
+                write(base / "index.json", raw)
+                for (key in missing) {
+                    readPeer("$dir/$key.json")?.let { write(base / "$key.json", it); copied = true }
+                    onProgress(++done, total)
+                }
+            }
+            indexes.remove(lang.code); checkedIndexes -= lang.code; checkedReverseIndexes -= lang.code; checkedPacks.clear()
+            copied
+        } }
+
     suspend fun status(lang: LanguageSpec): DictionaryDownload = withContext(Dispatchers.IO) { mutex.withLock {
         val idx = read(directory(lang) / "index.json")?.let { raw ->
             runCatching { decodeBilingualIndex(raw, lang) }.getOrNull()

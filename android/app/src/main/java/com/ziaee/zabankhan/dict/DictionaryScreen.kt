@@ -527,7 +527,6 @@ private fun OfflineDownload(dictionary: OwnDictionary, lang: LanguageSpec, showD
         main = dictionary.status(lang)
         definitions = dictionary.monolingualStatus(lang)
     }
-    LaunchedEffect(showDialog) { if (!busy) refreshStatus() }
     fun run(errorMessage: Int, block: suspend () -> Unit) {
         if (operation != null) return
         failure = null
@@ -548,6 +547,15 @@ private fun OfflineDownload(dictionary: OwnDictionary, lang: LanguageSpec, showD
             }
         }
         operation?.start()
+    }
+    LaunchedEffect(showDialog) {
+        if (busy) return@LaunchedEffect
+        refreshStatus()
+        // Reuse packs the Zabankhan app already downloaded instead of asking for a second download.
+        if (main?.complete != true || definitions?.complete != true) run(R.string.offline_failed) {
+            phase = R.string.offline_dictionary
+            dictionary.adoptPeerPacks(lang) { done, total -> progress = done to total }
+        }
     }
 
     @Composable fun packStatus(label: Int, status: DictionaryDownload?) {
