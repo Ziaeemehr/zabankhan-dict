@@ -14,7 +14,7 @@
     <string name="own_no_entry">مدخلی پیدا نشد. واژه‌نامه‌های وب را امتحان کنید.</string>
     <string name="own_search">جست‌وجو در واژه‌نامه</string>
     <string name="own_search_error">بارگذاری واژه‌نامه ناموفق بود. اتصال را بررسی و دوباره تلاش کنید.</string>
-    <string name="own_search_hint">جست‌وجوی واژه</string>
+    <string name="own_search_hint">جست‌وجو به فرانسوی یا فارسی</string>
     <string name="own_search_results">نتایج</string>
     <string name="own_searching">در حال جست‌وجو…</string>
     <string name="pos_abbreviation">کوته‌نوشت</string>
@@ -37,6 +37,7 @@
     <string name="back">بازگشت</string>
     <string name="offline">آفلاین</string>
     <string name="offline_status">%1$d از %2$d بخش ذخیره شده (%3$s)</string>
+    <string name="offline_update">بررسی به‌روزرسانی دیکشنری</string>
     <string name="offline_download">دانلود برای استفادهٔ آفلاین</string>
     <string name="offline_delete">حذف دانلودها</string>
     <string name="offline_failed">دانلود ناموفق بود. اتصال را بررسی و دوباره تلاش کنید.</string>

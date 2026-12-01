@@ -18,6 +18,75 @@ import kotlin.test.assertFails
 class OwnDictionaryTest {
 
 
+    @Test fun persianSearchRanksAndDeduplicatesWhileKeepingTheMatchingMeaning() {
+        val rows = decodeReverseDictionaryShard("""[
+            ["کتابخوان",1,"lecteur","noun",2,"","کتاب‌خوان"],
+            ["کتابخوان",2,"liseur","noun",3,"","کتاب‌خوان"],
+            ["کتابخوانحرفهای",1,"lecteur","noun",2,"","کتاب‌خوان حرفه‌ای"],
+            ["کتابخواندن",3,"lire","verb",5,"","کتاب خواندن"]
+        ]""")
+        assertTrue(hasPersianSearchInput("كِتاب خوان"))
+        assertFalse(hasPersianSearchInput("lire"))
+        assertEquals("زیبایی", normalizePersianSearch("زِيبَايى"))
+        val exact = rows.searchPersian(normalizePersianSearch("كِتاب خوان"), 10)
+        assertEquals(listOf("liseur", "lecteur", "lire"), exact.map { it.headword.word })
+        assertEquals("کتاب‌خوان", exact.first().meaning)
+        assertEquals(listOf("lire"), rows.searchPersian("کتابخو", 1).map { it.headword.word })
+        assertEquals(listOf("lire"), rows.searchPersian(normalizePersianSearch("کتاب‌خواند"), 10).map { it.headword.word })
+    }
+
+    @Test fun legacyOfflinePackUpgradesAdditivelyAndDownloadsPersianSearch() = runTest {
+        val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-persian-search-${Random.nextLong()}"
+        val fs = FileSystem.SYSTEM
+        val lang = Languages.FRENCH
+        var online = true
+        var published = false
+        var forwardRequests = 0
+        val http = HttpClient(MockEngine { request ->
+            check(online) { "Offline" }
+            when (request.url.encodedPath.substringAfterLast('/')) {
+                "index.json" -> {
+                    val reverse = if (published) ""","reverse":{"fa":["reverse-fa-0632"]}""" else ""
+                    respond("""{"lang":"fr","format":2,"version":1,"shards":["jo"]$reverse}""")
+                }
+                "reverse-fa-0632.json" -> respond("""[["زیبا",7,"joli","adjective",4,"","زیبا"]]""")
+                "jo.json" -> {
+                    forwardRequests++
+                    respond("""{"entries":[[7,"joli","adjective",4,"","","",[["nice","دلپذیر"],["pretty","زیبا"]]]]}""")
+                }
+                else -> respond("", HttpStatusCode.NotFound)
+            }
+        })
+        try {
+            val dictionary = OwnDictionary(http, root, fs, readAsset = ::bundled)
+            dictionary.downloadAll(lang) { _, _ -> }
+            assertTrue(dictionary.status(lang).complete)
+            assertFalse(dictionary.status(lang).supportsPersianSearch)
+            online = false
+            assertTrue(dictionary.searchPersian("زیبا", lang).isEmpty())
+            assertEquals("joli", dictionary.search("joli", lang).first().word)
+            online = true
+            published = true
+            val progress = mutableListOf<Pair<Int, Int>>()
+            dictionary.downloadAll(lang) { done, total -> progress += done to total }
+            assertEquals(listOf(0 to 2, 1 to 2, 2 to 2), progress)
+            assertTrue(dictionary.status(lang).complete)
+            assertTrue(dictionary.status(lang).supportsPersianSearch)
+            assertEquals(1, forwardRequests)
+            online = false
+            val restarted = OwnDictionary(http, root, fs, readAsset = ::bundled)
+            val hit = restarted.searchPersian("زيبا", lang).single()
+            assertEquals("زیبا", hit.meaning)
+            val entry = restarted.lookup(hit.headword.word, lang, exactEntry = hit.headword).entries.single()
+            assertEquals(listOf("دلپذیر", "زیبا"), entry.persian)
+            restarted.delete(lang)
+            assertEquals(0, restarted.status(lang).total)
+        } finally {
+            http.close()
+            fs.deleteRecursively(root, mustExist = false)
+        }
+    }
+
     @Test fun frenchSearchPreviewsLoadOnDemandMatchPartOfSpeechAndStayCached() = runTest {
         val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-french-preview-${Random.nextLong()}"
         val fs = FileSystem.SYSTEM

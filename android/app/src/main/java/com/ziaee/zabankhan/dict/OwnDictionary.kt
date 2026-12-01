@@ -121,12 +121,19 @@ internal fun Entry.wordFamilyMeaning(target: String, lang: LanguageSpec): String
 typealias OwnDictionaryEntry = Entry
 data class DictionaryRedirect(val form: String, val lemma: String, val pos: String, val labels: List<String>, val entryId: Long)
 data class DictionaryLookup(val query: String, val entries: List<Entry>, val via: List<DictionaryRedirect>, val idioms: List<Entry>)
-data class DictionaryDownload(val completed: Int, val total: Int, val bytes: Long) { val complete get() = total > 0 && completed == total }
+data class DictionaryDownload(
+    val completed: Int, val total: Int, val bytes: Long, val supportsPersianSearch: Boolean = false,
+) {
+    val complete get() = total > 0 && completed == total
+}
 
 data class DictionaryIndex(
     val lang: String, val format: Int, val version: JsonElement, val entries: Int, val persian: Int,
     val shards: List<String>, val split: Map<String, JsonElement>, val audio_prefixes: List<String>,
-)
+    val reverse: Map<String, List<String>> = emptyMap(),
+) {
+    val downloadKeys get() = (shards + reverse.values.flatten()).distinct()
+}
 data class DictionaryShard(val entries: List<Entry>, val redirects: Map<String, List<DictionaryRedirect>>, val targets: Map<String, Pair<String, String>>, val formLabels: List<String>)
 
 private fun DictionaryShard.redirectsFor(query: String): List<DictionaryRedirect> =
@@ -270,6 +277,9 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
+    private val indexes = mutableMapOf<String, DictionaryIndex>()
+    private var recentReverseShard: Pair<Path, List<ReverseDictionaryRow>>? = null
+    private val checkedReverseIndexes = mutableSetOf<String>()
     private val checkedIndexes = mutableSetOf<String>()
     private val checkedPacks = mutableSetOf<String>()
     private val adverbLinks = mutableMapOf<String, Map<DictionaryHeadword, List<DictionaryHeadword>>>()
@@ -374,15 +384,23 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
     private fun hasAllShards(directory: Path, keys: List<String>): Boolean =
         keys.isNotEmpty() && keys.all { fs.exists(directory / "$it.json") }
 
-    private suspend fun index(lang: LanguageSpec, refresh: Boolean = true): DictionaryIndex {
+    private fun decodeBilingualIndex(raw: String, lang: LanguageSpec): DictionaryIndex {
+        val obj = decodeIndex(raw, lang, 2)
+        return DictionaryIndex(lang.code, 2, obj["version"] ?: JsonNull, obj["entries"].intOrZero(), obj["persian"].intOrZero(),
+            obj["shards"].stringList(), (obj["split"] as? JsonObject).orEmpty(), obj["audio_prefixes"].stringList(),
+            (obj["reverse"] as? JsonObject).orEmpty().mapValues { (_, keys) ->
+                keys.stringList().filter { it.matches(Regex("reverse-[a-z]+-[0-9a-f]{4}")) }
+            })
+    }
+
+    private suspend fun index(lang: LanguageSpec, refresh: Boolean = true, checkReverse: Boolean = false): DictionaryIndex {
         val file = directory(lang) / "index.json"
-        fun decode(raw: String): DictionaryIndex {
-            val obj = decodeIndex(raw, lang, 2)
-            return DictionaryIndex(lang.code, 2, obj["version"] ?: JsonNull, obj["entries"].intOrZero(), obj["persian"].intOrZero(),
-                obj["shards"].stringList(), (obj["split"] as? JsonObject).orEmpty(), obj["audio_prefixes"].stringList())
+        val cached = indexes[lang.code] ?: read(file)?.let { raw ->
+            runCatching { decodeBilingualIndex(raw, lang) }.getOrNull()?.also { indexes[lang.code] = it }
         }
-        val cached = read(file)?.let { raw -> runCatching { decode(raw) }.getOrNull() }
-        if (cached != null) {
+        val checkForUpgrade = checkReverse && cached?.reverse?.containsKey(Languages.PERSIAN.code) != true &&
+            lang.code !in checkedReverseIndexes
+        if (cached != null && !checkForUpgrade) {
             if (!refresh || lang.code in checkedIndexes) return cached
             if (hasAllShards(directory(lang), cached.shards)) {
                 checkedIndexes += lang.code
@@ -391,16 +409,23 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
         }
         val (freshRaw, fresh) = try {
             val raw = fetch(lang, "index")
-            raw to decode(raw).also { require(it.version is JsonPrimitive && it.version != JsonNull) }
+            raw to decodeBilingualIndex(raw, lang).also { require(it.version is JsonPrimitive && it.version != JsonNull) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             if (cached == null) throw IllegalStateException("Dictionary index unavailable", failure)
             checkedIndexes += lang.code
+            if (checkReverse) checkedReverseIndexes += lang.code
             return cached
         }
-        if (cached?.version != fresh.version) fs.deleteRecursively(directory(lang), mustExist = false)
-        write(directory(lang) / "index.json", freshRaw)
+        if (checkReverse) checkedReverseIndexes += lang.code
+        if (cached?.version != fresh.version) {
+            fs.deleteRecursively(directory(lang), mustExist = false)
+            indexes.remove(lang.code)
+            recentReverseShard = null
+        }
+        write(file, freshRaw)
+        indexes[lang.code] = fresh
         checkedIndexes += lang.code
         return fresh
     }
@@ -681,22 +706,51 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
             }
         }
     }
+    private suspend fun reverseShard(lang: LanguageSpec, key: String): List<ReverseDictionaryRow> {
+        val path = directory(lang) / "$key.json"
+        read(path)?.let { cached -> runCatching { decodeReverseDictionaryShard(cached) }.getOrNull()?.let { return it } }
+        val raw = fetch(lang, key)
+        val rows = decodeReverseDictionaryShard(raw)
+        write(path, raw)
+        return rows
+    }
+
+    internal suspend fun searchPersian(prefix: String, lang: LanguageSpec, limit: Int = 30): List<ReverseDictionaryHit> =
+        withContext(Dispatchers.IO) {
+            val query = normalizePersianSearch(prefix)
+            if (!lang.ownDictionaryAvailable || query.isEmpty() || limit <= 0) return@withContext emptyList()
+            mutex.withLock {
+                val idx = index(lang, checkReverse = true)
+                val key = "reverse-fa-${query.first().code.toString(16).padStart(4, '0')}"
+                if (key !in idx.reverse[Languages.PERSIAN.code].orEmpty()) return@withLock emptyList()
+                val path = directory(lang) / "$key.json"
+                val cached = recentReverseShard
+                val rows = if (cached?.first == path) cached.second else reverseShard(lang, key).also {
+                    recentReverseShard = path to it
+                }
+                rows.searchPersian(query, limit)
+            }
+        }
+
     suspend fun downloadAll(lang: LanguageSpec, onProgress: (done: Int, total: Int) -> Unit) = withContext(Dispatchers.IO) {
         mutex.withLock {
             require(lang.ownDictionaryAvailable)
-            val idx = index(lang)
+            checkedReverseIndexes -= lang.code
+            val idx = index(lang, checkReverse = true)
+            val keys = idx.downloadKeys
             val progressMutex = Mutex()
             var done = 0
             var failed = 0
-            onProgress(0, idx.shards.size)
+            onProgress(0, keys.size)
             coroutineScope {
                 repeat(4) { worker ->
                     launch {
-                        for (i in worker until idx.shards.size step 4) {
+                        for (i in worker until keys.size step 4) {
                             var succeeded = false
                             for (attempt in 0..1) {
                                 try {
-                                    shard(lang, idx, idx.shards[i]) // different keys, atomic writes: safe in parallel
+                                    val key = keys[i]
+                                    if (key in idx.shards) shard(lang, idx, key) else reverseShard(lang, key)
                                     succeeded = true
                                     break
                                 } catch (cancelled: CancellationException) {
@@ -706,7 +760,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
                                 }
                             }
                             progressMutex.withLock {
-                                if (succeeded) onProgress(++done, idx.shards.size) else failed++
+                                if (succeeded) onProgress(++done, keys.size) else failed++
                             }
                         }
                     }
@@ -744,15 +798,13 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
 
 
     suspend fun status(lang: LanguageSpec): DictionaryDownload = withContext(Dispatchers.IO) { mutex.withLock {
-        val idx = read(directory(lang) / "index.json")?.let { raw -> runCatching {
-            val obj = json.parseToJsonElement(raw).jsonObject
-            DictionaryIndex(obj["lang"].stringOrEmpty(), obj["format"].intOrZero(), obj["version"] ?: JsonNull,
-                obj["entries"].intOrZero(), obj["persian"].intOrZero(),
-                obj["shards"].stringList(),
-                (obj["split"] as? JsonObject).orEmpty(), obj["audio_prefixes"].stringList())
-        }.getOrNull() }
-        val files = idx?.shards.orEmpty().map { directory(lang) / "$it.json" }.filter(fs::exists)
-        DictionaryDownload(files.size, idx?.shards?.size ?: 0, files.sumOf { fs.metadata(it).size ?: 0L })
+        val idx = read(directory(lang) / "index.json")?.let { raw ->
+            runCatching { decodeBilingualIndex(raw, lang) }.getOrNull()
+        }
+        val keys = idx?.downloadKeys.orEmpty()
+        val files = keys.map { directory(lang) / "$it.json" }.filter(fs::exists)
+        DictionaryDownload(files.size, keys.size, files.sumOf { fs.metadata(it).size ?: 0L },
+            idx?.reverse?.containsKey(Languages.PERSIAN.code) == true)
     } }
     suspend fun monolingualStatus(lang: LanguageSpec): DictionaryDownload = withContext(Dispatchers.IO) { mutex.withLock {
         val packs = listOfNotNull(lang.monolingualPackId, lang.learnerPackId)
@@ -785,7 +837,10 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
     suspend fun delete(lang: LanguageSpec) = withContext(Dispatchers.IO) {
         mutex.withLock {
             fs.deleteRecursively(directory(lang), mustExist = false)
+            indexes.remove(lang.code)
+            recentReverseShard = null
             checkedIndexes -= lang.code
+            checkedReverseIndexes -= lang.code
         }
     }
 }

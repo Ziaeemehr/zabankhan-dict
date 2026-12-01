@@ -14,7 +14,7 @@
     <string name="own_no_entry">No entry found. Try a web dictionary.</string>
     <string name="own_search">Search the dictionary</string>
     <string name="own_search_error">The dictionary could not be loaded. Check your connection and try again.</string>
-    <string name="own_search_hint">Search a word</string>
+    <string name="own_search_hint">Search in French or Persian</string>
     <string name="own_search_results">Results</string>
     <string name="own_searching">Searching…</string>
     <string name="pos_abbreviation">Abbreviation</string>
@@ -37,6 +37,7 @@
     <string name="back">Back</string>
     <string name="offline">Offline</string>
     <string name="offline_status">%1$d of %2$d parts saved (%3$s)</string>
+    <string name="offline_update">Check for dictionary update</string>
     <string name="offline_download">Download for offline use</string>
     <string name="offline_delete">Delete downloads</string>
     <string name="offline_failed">Download failed. Check your connection and try again.</string>

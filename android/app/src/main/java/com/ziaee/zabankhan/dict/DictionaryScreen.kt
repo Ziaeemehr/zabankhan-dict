@@ -46,6 +46,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private data class SearchPreview(
+    val id: Long,
+    val headword: DictionaryHeadword,
+    val ipa: String,
+    val meaning: String,
+    val target: String,
+    val entry: Entry? = null,
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DictionaryScreen(
@@ -53,7 +62,7 @@ fun DictionaryScreen(
     initialTarget: String, onTargetChange: (String) -> Unit, speak: (String) -> Unit,
 ) {
     var query by remember { mutableStateOf(initialQuery) }
-    var results by remember { mutableStateOf(emptyList<Entry>()) }
+    var results by remember { mutableStateOf(emptyList<SearchPreview>()) }
     var searching by remember { mutableStateOf(false) }
     var searchFailed by remember { mutableStateOf(false) }
     var lookupFailed by remember { mutableStateOf(false) }
@@ -66,13 +75,24 @@ fun DictionaryScreen(
     val prefs = LocalContext.current.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     var recent by remember { mutableStateOf(prefs.getString("recent", "").orEmpty().lines().filter(String::isNotBlank)) }
 
-    LaunchedEffect(query, target) {
+    val persianInput = hasPersianSearchInput(query)
+    val searchTarget = if (persianInput) Languages.PERSIAN.code else target
+    LaunchedEffect(query, searchTarget) {
         if (query.isBlank()) { results = emptyList(); searchFailed = false; searching = false; return@LaunchedEffect }
         searching = true
         searchFailed = false
         try {
             delay(300)
-            results = dictionary.search(query, lang, target = target)
+            results = if (persianInput) {
+                dictionary.searchPersian(query, lang).map {
+                    SearchPreview(it.id, it.headword, it.ipa, it.meaning, searchTarget)
+                }
+            } else {
+                dictionary.search(query, lang, target = searchTarget).map {
+                    SearchPreview(it.id, DictionaryHeadword(it.word, it.pos), it.ipa,
+                        it.shortMeaning(searchTarget, lang), searchTarget, it)
+                }
+            }
         }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { results = emptyList(); searchFailed = true }
@@ -91,7 +111,7 @@ fun DictionaryScreen(
             throw cancelled
         } catch (_: Exception) {
             lookupFailed = true
-            DictionaryLookup(entry.word, results.filter { it.word == entry.word && it.pos == entry.pos }, emptyList(), emptyList())
+            DictionaryLookup(entry.word, results.filter { it.headword == entry }.mapNotNull { it.entry }, emptyList(), emptyList())
         }
     }
     val keyboardVisible = WindowInsets.isImeVisible
@@ -132,6 +152,10 @@ fun DictionaryScreen(
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         shape = MaterialTheme.shapes.extraLarge,
                         singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            textDirection = if (persianInput) TextDirection.Rtl else TextDirection.Ltr,
+                            textAlign = if (persianInput) TextAlign.Right else TextAlign.Left,
+                        ),
                         placeholder = { Text(stringResource(R.string.own_search_hint)) },
                         leadingIcon = { Icon(Icons.Default.Search, null) },
                         trailingIcon = {
@@ -163,7 +187,11 @@ fun DictionaryScreen(
                             onClear = { recent = emptyList(); prefs.edit().remove("recent").apply() })
                         else -> LazyColumn(Modifier.fillMaxSize()) {
                             items(results, key = { it.id }) { entry ->
-                                ResultRow(entry, lang, target) { history = listOf(DictionaryHeadword(entry.word, entry.pos)) }
+                                ResultRow(entry, lang) {
+                                    keyboard?.hide()
+                                    focus.clearFocus()
+                                    history = listOf(entry.headword)
+                                }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
@@ -207,18 +235,20 @@ private fun TargetPicker(lang: LanguageSpec, target: String, onChange: (String) 
 }
 
 @Composable
-private fun ResultRow(entry: Entry, lang: LanguageSpec, target: String, onClick: () -> Unit) {
+private fun ResultRow(entry: SearchPreview, lang: LanguageSpec, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 13.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(entry.word, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(entry.headword.word, Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr),
+                fontWeight = FontWeight.SemiBold)
             if (entry.ipa.isNotBlank()) Text(entry.ipa, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        val pos = posLabel(entry.pos)
-        val summary = entry.shortMeaning(target, lang).ifBlank {
-            if (target == lang.code) stringResource(R.string.french_definition_unavailable) else ""
+        val pos = posLabel(entry.headword.pos)
+        val summary = entry.meaning.ifBlank {
+            if (entry.target == lang.code) stringResource(R.string.french_definition_unavailable) else ""
         }
         Text(pos, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        MeaningText(summary, target, Modifier.fillMaxWidth(), small = true, maxLines = 2)
+        MeaningText(summary, entry.target, Modifier.fillMaxWidth(), small = true, maxLines = 2)
     }
 }
 
@@ -496,7 +526,7 @@ private fun OfflineDownload(dictionary: OwnDictionary, lang: LanguageSpec, showD
         main = dictionary.status(lang)
         definitions = dictionary.monolingualStatus(lang)
     }
-    LaunchedEffect(Unit) { refreshStatus() }
+    LaunchedEffect(showDialog) { if (!busy) refreshStatus() }
     fun run(errorMessage: Int, block: suspend () -> Unit) {
         if (operation != null) return
         failure = null
@@ -553,11 +583,12 @@ private fun OfflineDownload(dictionary: OwnDictionary, lang: LanguageSpec, showD
                 }
             }
         }
+    val canUpgrade = showDialog && main?.complete == true && main?.supportsPersianSearch == false
     val downloadButton: @Composable () -> Unit = {
-            if (!ready && !busy) {
+            if ((!ready || canUpgrade) && !busy) {
                 Button(enabled = main != null && definitions != null, onClick = {
                     run(R.string.offline_failed) {
-                        if (main?.complete != true) {
+                        if (main?.complete != true || canUpgrade) {
                             phase = R.string.offline_dictionary
                             dictionary.downloadAll(lang) { done, total -> progress = done to total }
                             main = dictionary.status(lang)
@@ -568,7 +599,7 @@ private fun OfflineDownload(dictionary: OwnDictionary, lang: LanguageSpec, showD
                             dictionary.downloadAllMonolingual(lang) { done, total -> progress = done to total }
                         }
                     }
-                }) { Text(stringResource(R.string.offline_download)) }
+                }) { Text(stringResource(if (canUpgrade && ready) R.string.offline_update else R.string.offline_download)) }
             }
         }
     val dismissButton: @Composable () -> Unit = {
