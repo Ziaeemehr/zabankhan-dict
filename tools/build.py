@@ -592,6 +592,78 @@ def build_database(kaikki, lexique, destination, legacy=LEGACY, french_wiktionna
             temporary.unlink()
 
 
+def normalize_persian(value):
+    # Keep in sync with normalizePersianSearch in ReverseDictionary.kt.
+    value = unicodedata.normalize('NFKC', value).translate(str.maketrans('يىك', 'ییک'))
+    return ''.join(char.lower() for char in value
+                   if unicodedata.category(char)[0] in 'LN' and char != 'ـ')
+
+
+def persian_equivalents(sense):
+    # A comma or semicolon inside a parenthetical qualifier belongs to that qualifier.
+    start = depth = 0
+    for i, char in enumerate(sense):
+        if char in '([':
+            depth += 1
+        elif char in ')]' and depth:
+            depth -= 1
+        elif char in '،؛,;' and not depth:
+            yield sense[start:i].strip()
+            start = i + 1
+    yield sense[start:].strip()
+
+
+def reverse_shards(entries):
+    buckets = defaultdict(dict)
+    for entry_id, word, pos, freq, ipa, _, _, senses, *_ in entries:
+        for sense in senses:
+            for equivalent in persian_equivalents(sense[1]):
+                # Index qualified translations under their head phrase, keeping the qualifier visible.
+                key = normalize_persian(re.split(r'\s+[\[(]', equivalent, maxsplit=1)[0])
+                if not key or not 0x0600 <= ord(key[0]) <= 0x06ff or not key[0].isalpha():
+                    continue
+                shard = f'reverse-fa-{ord(key[0]):04x}'
+                buckets[shard].setdefault((key, entry_id), [key, entry_id, word, pos, freq, ipa, equivalent])
+    encoded = {name: dumps(sorted(rows.values())).encode('utf-8')
+               for name, rows in sorted(buckets.items())}
+    for name, content in encoded.items():
+        if len(content) > 999_999:
+            raise ValueError(f'Reverse shard exceeds size limit: {name}')
+    return encoded
+
+
+def write_reverse_shards(output, index, entries):
+    encoded = reverse_shards(entries)
+    index['reverse'] = {'fa': list(encoded)}
+    for name, content in encoded.items():
+        path = output / f'{name}.json'
+        tmp = path.with_suffix('.json.tmp')
+        tmp.write_bytes(content)
+        os.replace(tmp, path)
+    print(f'Persian reverse index: {len(encoded)} shards, '
+          f'{sum(map(len, encoded.values())):,} bytes, largest {max(map(len, encoded.values()), default=0):,} bytes')
+    return set(encoded)
+
+
+def refresh_reverse_shards(output):
+    index_path = output / 'index.json'
+    index = json.loads(index_path.read_text(encoding='utf-8'))
+    if index['format'] != 2 or index['lang'] != 'fr':
+        raise ValueError('Expected a French v2 dictionary')
+    # Preserve the forward version for an additive upgrade of pre-existing offline packs.
+    previous = set(index.get('reverse', {}).get('fa', []))
+    if 'reverse' in index:
+        index['version'] = max(index['version'] + 1, int(time.time()))
+    entries = (entry for key in index['shards']
+               for entry in json.loads((output / f'{key}.json').read_bytes())['entries'])
+    keys = write_reverse_shards(output, index, entries)
+    tmp = index_path.with_suffix('.json.tmp')
+    tmp.write_text(dumps(index), encoding='utf-8')
+    os.replace(tmp, index_path)
+    for key in previous - keys:
+        (output / f'{key}.json').unlink(missing_ok=True)
+
+
 def export_shards(database, output, max_bytes=999_999):
     output = Path(output)
     shards = defaultdict(lambda: {'entries': [], 'redirects': {}})
@@ -699,11 +771,13 @@ def export_shards(database, output, max_bytes=999_999):
         tmp = path.with_suffix('.json.tmp')
         tmp.write_bytes(content)
         os.replace(tmp, path)
+    reverse_keys = write_reverse_shards(output, index,
+        (entry for content in encoded.values() for entry in json.loads(content)['entries']))
     tmp = output / 'index.json.tmp'
     tmp.write_text(dumps(index), encoding='utf-8')
     os.replace(tmp, output / 'index.json')
     for path in output.glob('*.json'):
-        if path.stem != 'index' and path.stem not in shards:
+        if path.stem != 'index' and path.stem not in shards and path.stem not in reverse_keys:
             path.unlink()
     sizes = [len(value) for value in encoded.values()]
     print('entries={entry:,} senses={sense:,} examples={example:,} redirects={redirect:,}'.format(**counts))
@@ -791,7 +865,14 @@ def main():
     parser.add_argument('--demonette', type=Path, help='Official Démonette-2 relations.csv (tab-delimited)')
     parser.add_argument('--refresh-shard-families', action='store_true',
                         help='Update word families in existing --output shards without rebuilding SQLite')
+    parser.add_argument('--refresh-reverse-shards', action='store_true',
+                        help='Generate the Persian index from existing --output v2 shards')
     args = parser.parse_args()
+    if args.refresh_reverse_shards:
+        if args.refresh_shard_families or args.from_sqlite or args.demonette:
+            parser.error('--refresh-reverse-shards is a standalone operation')
+        refresh_reverse_shards(args.output)
+        return
     if args.refresh_shard_families:
         if args.demonette is None or args.from_sqlite:
             parser.error('--refresh-shard-families requires --demonette and cannot be used with --from-sqlite')
