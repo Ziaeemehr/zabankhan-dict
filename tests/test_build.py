@@ -140,6 +140,28 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(index['format'], 2)
         self.assertEqual(index['persian'], 2)
 
+    def test_reverse_export_and_additive_upgrade(self):
+        with sqlite3.connect(self.db) as db:
+            db.execute("UPDATE sense SET fa='گرفتن، كِتاب‌خواندن (آرام، بی‌صدا)؛ گرفتن' WHERE fa != ''")
+            db.execute("UPDATE example SET fa='واژهٔ نمونه'")
+        index = build.export_shards(self.db, self.out)
+        rows = [row for key in index['reverse']['fa']
+                for row in json.loads((self.out / f'{key}.json').read_bytes())]
+        self.assertEqual([(row[0], row[2], row[6]) for row in rows], [
+            ('کتابخواندن', 'prendre', 'كِتاب‌خواندن (آرام، بی‌صدا)'),
+            ('گرفتن', 'prendre', 'گرفتن'),
+        ])
+        self.assertEqual(build.normalize_persian('كِتاب  خواندن'), 'کتابخواندن')
+        self.assertEqual(build.normalize_persian('زِيبَاى'), 'زیبای')
+        reverse_names = index.pop('reverse')
+        index_path = self.out / 'index.json'
+        index_path.write_text(build.dumps(index), encoding='utf-8')
+        build.refresh_reverse_shards(self.out)
+        upgraded = json.loads(index_path.read_bytes())
+        self.assertEqual(upgraded['version'], index['version'])
+        self.assertEqual(upgraded['shards'], index['shards'])
+        self.assertEqual(upgraded['reverse'], reverse_names)
+
     def test_sqlite_roundtrip_and_split(self):
         with sqlite3.connect(self.db) as db:
             db.execute("UPDATE example SET fa='دستم را بگیر'")
