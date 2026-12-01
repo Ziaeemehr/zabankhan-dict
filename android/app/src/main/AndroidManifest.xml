@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <permission android:name="${dictionaryPermission}" android:protectionLevel="signature" />
+    <uses-permission android:name="com.ziaee.zabankhan.permission.DICTIONARY_FILES" />
+    <uses-permission android:name="com.ziaee.zabankhan.permission.DICTIONARY_FILES_DEBUG" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
-    </queries>
+    <provider android:authorities="com.ziaee.zabankhan.dictionaryshare" /><provider android:authorities="com.ziaee.zabankhan.debug.dictionaryshare" /></queries>
     <application android:name=".DictionaryApp"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
@@ -23,5 +26,8 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <provider android:name=".DictionaryShareProvider"
+            android:authorities="${applicationId}.dictionaryshare" android:exported="true"
+            android:readPermission="${dictionaryPermission}" />
     </application>
 </manifest>

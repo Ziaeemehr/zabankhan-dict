@@ -27,7 +27,12 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Debug and release are signed with different keys, so each needs its own signature permission.
+            manifestPlaceholders["dictionaryPermission"] = "com.ziaee.zabankhan.permission.DICTIONARY_FILES_DEBUG"
+        }
         release {
+            manifestPlaceholders["dictionaryPermission"] = "com.ziaee.zabankhan.permission.DICTIONARY_FILES"
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

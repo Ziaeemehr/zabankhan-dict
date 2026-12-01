@@ -111,6 +111,7 @@ class DictionaryApp : android.app.Application() {
             },
             root = "${filesDir.absolutePath}/own-dictionary".toPath(),
             readAsset = { path -> assets.open(path).use { it.readBytes().decodeToString() } },
+            readPeer = DictionaryShareProvider::readPeer,
         )
     }
 }
