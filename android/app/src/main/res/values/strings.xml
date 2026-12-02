@@ -57,4 +57,17 @@
     <string name="frequency">Frequency %1$d/5</string>
     <string name="start_hint">Search a French word to explore its meanings and word family.</string>
     <string name="french_definition_unavailable">French definition unavailable for this entry.</string>
+    <string name="appearance_title">Appearance</string>
+    <string name="appearance_preview">Preview</string>
+    <string name="appearance_text_size">Dictionary text size</string>
+    <string name="appearance_percent">%1$d%%</string>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_system">Follow device</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="appearance_background">Background color</string>
+    <string name="appearance_default">Default</string>
+    <string name="appearance_warm">Warm</string>
+    <string name="appearance_cool">Cool</string>
+    <string name="appearance_reset">Reset appearance</string>
 </resources>
