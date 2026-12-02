@@ -72,4 +72,18 @@
     <string name="appearance_reset">بازنشانی ظاهر</string>
     <string name="about_title">درباره</string>
     <string name="about_version">نسخهٔ %1$s</string>
+    <string name="about_app_name">دیکشنری زبان‌خوان</string>
+    <string name="about_description">دیکشنری فرانسوی به فارسی که آفلاین کار می‌کند و دانلودهایش را با زبان‌خوان شریک است.</string>
+    <string name="about_developer">توسعه‌دهنده</string>
+    <string name="about_github">گیت‌هاب</string>
+    <string name="about_linkedin">لینکدین</string>
+    <string name="about_email">ایمیل</string>
+    <string name="about_project">پروژه</string>
+    <string name="about_star">ستاره در گیت‌هاب</string>
+    <string name="about_star_detail">با یک ستاره از پروژه حمایت کنید</string>
+    <string name="about_source_code">کد منبع</string>
+    <string name="about_report_bug">گزارش مشکل</string>
+    <string name="about_zabankhan">اپ زبان‌خوان</string>
+    <string name="about_credits">منابع و مجوزها</string>
+    <string name="about_open_link_failed">باز کردن پیوند ناموفق بود.</string>
 </resources>

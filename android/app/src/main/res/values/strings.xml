@@ -72,4 +72,18 @@
     <string name="appearance_reset">Reset appearance</string>
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s</string>
+    <string name="about_app_name">Zabankhan Dictionary</string>
+    <string name="about_description">A French–Persian dictionary that works offline and shares its downloads with Zabankhan.</string>
+    <string name="about_developer">Developer</string>
+    <string name="about_github">GitHub</string>
+    <string name="about_linkedin">LinkedIn</string>
+    <string name="about_email">Email</string>
+    <string name="about_project">Project</string>
+    <string name="about_star">Star on GitHub</string>
+    <string name="about_star_detail">Support the project with a star</string>
+    <string name="about_source_code">Source code</string>
+    <string name="about_report_bug">Report a problem</string>
+    <string name="about_zabankhan">Zabankhan app</string>
+    <string name="about_credits">Sources and licenses</string>
+    <string name="about_open_link_failed">Could not open the link.</string>
 </resources>

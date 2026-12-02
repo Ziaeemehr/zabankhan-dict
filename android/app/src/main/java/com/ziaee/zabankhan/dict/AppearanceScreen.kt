@@ -17,11 +17,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -38,6 +39,11 @@ internal fun AppearanceScreen(
     onChange: (Appearance) -> Unit,
     onBack: () -> Unit,
 ) {
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+    if (showAbout) {
+        AboutScreen(onBack = { showAbout = false })
+        return
+    }
     val sizes = Appearance.textSizes
     var sliderIndex by remember(appearance.textSize) {
         mutableFloatStateOf(((appearance.textSize - sizes.first) / sizes.step).toFloat())
@@ -105,12 +111,8 @@ internal fun AppearanceScreen(
             ) {
                 Text(stringResource(R.string.appearance_reset))
             }
-            val context = LocalContext.current
-            val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-            AppearanceSection(stringResource(R.string.about_title)) {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.about_version, version.orEmpty()), style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.source_credit), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { showAbout = true }, Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.about_title))
             }
         }
     }
