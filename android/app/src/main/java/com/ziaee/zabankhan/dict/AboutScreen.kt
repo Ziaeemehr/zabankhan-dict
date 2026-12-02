@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -91,7 +92,11 @@ internal fun AboutScreen(onBack: () -> Unit) {
                         Modifier.size(88.dp).clip(RoundedCornerShape(24.dp))
                             .background(colorResource(R.color.ic_launcher_background)),
                     ) {
-                        Image(painterResource(R.drawable.ic_launcher_logo), null, Modifier.fillMaxSize().padding(12.dp))
+                        // Mirror the adaptive icon: 108dp canvas, outer 18dp cropped (scale 1.5), logo inset 13%, book badge on top.
+                        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }) {
+                            Image(painterResource(R.drawable.ic_launcher_logo), null, Modifier.fillMaxSize().padding(88.dp * 0.13f))
+                            Image(painterResource(R.drawable.ic_dictionary_badge), null, Modifier.fillMaxSize())
+                        }
                     }
                     Text(
                         stringResource(R.string.about_app_name),
