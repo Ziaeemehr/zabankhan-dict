@@ -114,7 +114,7 @@ jobs:
         run: |
           set -euo pipefail
           gh release create "$GITHUB_REF_NAME" release-assets/* \
-            --verify-tag --latest=false \
+            --verify-tag --latest \
             --title "zabankhan-dict ${GITHUB_REF_NAME#android-v}" \
             --notes-file android/RELEASE_NOTES.md
       - name: Remove signing key

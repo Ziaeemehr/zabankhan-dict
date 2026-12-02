@@ -40,6 +40,8 @@ The `calmement` example also uses the documented family in French Wiktionary
 
 ## Android app
 
+**[Download the latest Android release](https://github.com/Ziaeemehr/zabankhan-dict/releases/latest)** — open **Assets** and download the `.apk` file. This link always points to the latest release.
+
 `android/` holds a standalone dictionary app built on the same lookup code as the
 Zabankhan reader. It downloads shards from this repository's GitHub Pages site on
 demand and caches them. Open **Offline** and tap **Download for offline use**
@@ -93,7 +95,7 @@ Update `APP_VERSION_NAME` and increment `APP_VERSION_CODE` in
 `android/gradle.properties`, update `android/RELEASE_NOTES.md`, then push an
 `android-v<APP_VERSION_NAME>` tag on the committed source. The workflow tests the
 app, builds and verifies the signed APK, and publishes it with SHA-256 checksums.
-Android releases do not replace the dictionary-data release marked Latest.
+Each Android release is marked Latest so the download link above updates automatically.
 
 A release APK cannot update an installed debug build because their signing keys
 differ. Uninstalling the debug app removes downloaded packs, recent words and
