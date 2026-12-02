@@ -7,9 +7,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,8 +22,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -57,9 +59,10 @@ private data class SearchPreview(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun DictionaryScreen(
+internal fun DictionaryScreen(
     dictionary: OwnDictionary, lang: LanguageSpec, initialQuery: String,
     initialTarget: String, onTargetChange: (String) -> Unit, speak: (String) -> Unit,
+    appearance: Appearance, onAppearanceChange: (Appearance) -> Unit,
 ) {
     var query by remember { mutableStateOf(initialQuery) }
     var results by remember { mutableStateOf(emptyList<SearchPreview>()) }
@@ -72,6 +75,7 @@ fun DictionaryScreen(
     var lookup by remember { mutableStateOf<DictionaryLookup?>(null) }
     var target by remember { mutableStateOf(initialTarget) }
     var showOffline by remember { mutableStateOf(false) }
+    var showAppearance by rememberSaveable { mutableStateOf(false) }
     val prefs = LocalContext.current.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
     var recent by remember { mutableStateOf(prefs.getString("recent", "").orEmpty().lines().filter(String::isNotBlank)) }
 
@@ -121,7 +125,12 @@ fun DictionaryScreen(
     }
     val keyboardVisible = WindowInsets.isImeVisible
     // Let Android dismiss the IME before the dictionary consumes system Back.
-    BackHandler(enabled = selected != null && !keyboardVisible) { history = history.dropLast(1) }
+    BackHandler(enabled = !showAppearance && selected != null && !keyboardVisible) { history = history.dropLast(1) }
+    if (showAppearance) {
+        BackHandler { showAppearance = false }
+        AppearanceScreen(appearance, onAppearanceChange, onBack = { showAppearance = false })
+        return
+    }
     fun back() {
         if (keyboardVisible) {
             keyboard?.hide()
@@ -145,6 +154,13 @@ fun DictionaryScreen(
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.offline))
                         }
+                        IconButton(onClick = {
+                            keyboard?.hide()
+                            focus.clearFocus()
+                            showAppearance = true
+                        }) {
+                            Icon(Icons.Default.Settings, stringResource(R.string.appearance_title))
+                        }
                     },
                 )
             }) { padding ->
@@ -153,7 +169,12 @@ fun DictionaryScreen(
                         value = query,
                         onValueChange = { query = it; history = emptyList() },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shape = MaterialTheme.shapes.large,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        ),
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(
                             textDirection = if (persianInput) TextDirection.Rtl else TextDirection.Ltr,
@@ -174,26 +195,31 @@ fun DictionaryScreen(
                     )
                     TargetPicker(lang, target) { target = it; onTargetChange(it) }
                     Spacer(Modifier.height(10.dp))
-                    val current = lookup
-                    when {
-                        selected != null && current == null -> Status(stringResource(R.string.own_searching), loading = true)
-                        lookupFailed && current?.entries.isNullOrEmpty() -> Status(stringResource(R.string.own_search_error), MaterialTheme.colorScheme.error)
-                        current != null -> LookupView(current, dictionary, lang, target, speak,
-                            onSearch = { query = it; history = history + DictionaryHeadword(it, "") },
-                            onOpen = { history = history + it })
-                        searching -> Status(stringResource(R.string.own_searching), loading = true)
-                        searchFailed -> Status(stringResource(R.string.own_search_error), MaterialTheme.colorScheme.error)
-                        query.isNotBlank() && results.isEmpty() -> Status(stringResource(R.string.own_no_entry))
-                        query.isBlank() -> RecentWords(recent,
-                            header = offlineCard,
-                            onOpen = { query = it; history = listOf(DictionaryHeadword(it, "")) },
-                            onClear = { recent = emptyList(); prefs.edit().remove("recent").apply() })
-                        else -> LazyColumn(Modifier.fillMaxSize()) {
-                            items(results, key = { it.id }) { entry ->
-                                ResultRow(entry, lang) {
-                                    history = listOf(entry.headword)
+                    MaterialTheme(typography = MaterialTheme.typography.readingTypography(appearance.textSize)) {
+                        val current = lookup
+                        when {
+                            selected != null && current == null -> Status(stringResource(R.string.own_searching), loading = true)
+                            lookupFailed && current?.entries.isNullOrEmpty() -> Status(stringResource(R.string.own_search_error), MaterialTheme.colorScheme.error)
+                            current != null -> LookupView(current, dictionary, lang, target, speak,
+                                onSearch = { query = it; history = history + DictionaryHeadword(it, "") },
+                                onOpen = { history = history + it })
+                            searching -> Status(stringResource(R.string.own_searching), loading = true)
+                            searchFailed -> Status(stringResource(R.string.own_search_error), MaterialTheme.colorScheme.error)
+                            query.isNotBlank() && results.isEmpty() -> Status(stringResource(R.string.own_no_entry))
+                            query.isBlank() -> RecentWords(recent,
+                                header = offlineCard,
+                                onOpen = { query = it; history = listOf(DictionaryHeadword(it, "")) },
+                                onClear = { recent = emptyList(); prefs.edit().remove("recent").apply() })
+                            else -> LazyColumn(
+                                Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(results, key = { it.id }) { entry ->
+                                    ResultRow(entry, lang) {
+                                        history = listOf(entry.headword)
+                                    }
                                 }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
                     }
@@ -237,19 +263,36 @@ private fun TargetPicker(lang: LanguageSpec, target: String, onChange: (String) 
 
 @Composable
 private fun ResultRow(entry: SearchPreview, lang: LanguageSpec, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 13.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(entry.headword.word, Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr),
-                fontWeight = FontWeight.SemiBold)
-            if (entry.ipa.isNotBlank()) Text(entry.ipa, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(entry.headword.word, Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr),
+                    fontWeight = FontWeight.SemiBold)
+                if (entry.ipa.isNotBlank()) {
+                    Text(
+                        entry.ipa,
+                        Modifier.widthIn(max = 112.dp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            val pos = posLabel(entry.headword.pos)
+            val summary = entry.meaning.ifBlank {
+                if (entry.target == lang.code) stringResource(R.string.french_definition_unavailable) else ""
+            }
+            Text(pos, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            MeaningText(summary, entry.target, Modifier.fillMaxWidth(), small = true, maxLines = 2)
         }
-        val pos = posLabel(entry.headword.pos)
-        val summary = entry.meaning.ifBlank {
-            if (entry.target == lang.code) stringResource(R.string.french_definition_unavailable) else ""
-        }
-        Text(pos, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        MeaningText(summary, entry.target, Modifier.fillMaxWidth(), small = true, maxLines = 2)
     }
 }
 
@@ -405,8 +448,7 @@ private fun MeaningText(text: String, target: String, modifier: Modifier = Modif
     val persian = target == Languages.PERSIAN.code && text.any { it in '\u0600'..'\u06ff' }
     Text(text, modifier, maxLines = maxLines, overflow = TextOverflow.Ellipsis, style = (if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge).copy(
         textDirection = if (persian) TextDirection.Rtl else TextDirection.Ltr,
-        textAlign = if (persian) TextAlign.Right else TextAlign.Left,
-        lineHeight = if (small) 24.sp else 30.sp),
+        textAlign = if (persian) TextAlign.Right else TextAlign.Left),
         color = if (small) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
 }
 

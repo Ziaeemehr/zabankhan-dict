@@ -57,4 +57,17 @@
     <string name="frequency">بسامد %1$d/5</string>
     <string name="start_hint">واژه‌ای فرانسوی را جست‌وجو کنید و معنی و خانوادهٔ آن را ببینید.</string>
     <string name="french_definition_unavailable">تعریف فرانسوی این مدخل در دسترس نیست.</string>
+    <string name="appearance_title">تنظیمات ظاهر</string>
+    <string name="appearance_preview">پیش‌نمایش</string>
+    <string name="appearance_text_size">اندازهٔ متن دیکشنری</string>
+    <string name="appearance_percent">%1$d٪</string>
+    <string name="appearance_theme">حالت نمایش</string>
+    <string name="appearance_system">مطابق دستگاه</string>
+    <string name="appearance_light">روشن</string>
+    <string name="appearance_dark">تاریک</string>
+    <string name="appearance_background">رنگ زمینه</string>
+    <string name="appearance_default">پیش‌فرض</string>
+    <string name="appearance_warm">گرم</string>
+    <string name="appearance_cool">سرد</string>
+    <string name="appearance_reset">بازنشانی ظاهر</string>
 </resources>
