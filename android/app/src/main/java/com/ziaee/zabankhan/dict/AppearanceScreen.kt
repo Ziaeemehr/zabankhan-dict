@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -103,6 +104,13 @@ internal fun AppearanceScreen(
                 enabled = appearance != Appearance(),
             ) {
                 Text(stringResource(R.string.appearance_reset))
+            }
+            val context = LocalContext.current
+            val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+            AppearanceSection(stringResource(R.string.about_title)) {
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.about_version, version.orEmpty()), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.source_credit), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
     }

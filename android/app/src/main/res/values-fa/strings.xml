@@ -70,4 +70,6 @@
     <string name="appearance_warm">گرم</string>
     <string name="appearance_cool">سرد</string>
     <string name="appearance_reset">بازنشانی ظاهر</string>
+    <string name="about_title">درباره</string>
+    <string name="about_version">نسخهٔ %1$s</string>
 </resources>

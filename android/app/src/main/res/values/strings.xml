@@ -70,4 +70,6 @@
     <string name="appearance_warm">Warm</string>
     <string name="appearance_cool">Cool</string>
     <string name="appearance_reset">Reset appearance</string>
+    <string name="about_title">About</string>
+    <string name="about_version">Version %1$s</string>
 </resources>
