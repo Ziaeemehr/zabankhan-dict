@@ -158,10 +158,9 @@ def make_cards(source_rows: list[dict]) -> list[dict[str, str]]:
             entry["meanings"].append(meaning)
 
         example = row.get("s", "").strip() or EXAMPLES[row["w"]]
-        unit_label = f"Unité {unit} — {CHAPTER_TITLES[unit]}"
         entry["examples"].append(example)
-        if unit_label not in entry["units"]:
-            entry["units"].append(unit_label)
+        if unit not in entry["units"]:
+            entry["units"].append(unit)
 
     cards = []
     for entry in grouped.values():
@@ -169,10 +168,10 @@ def make_cards(source_rows: list[dict]) -> list[dict[str, str]]:
         meaning = meanings[0]
         for other in meanings[1:]:
             meaning += "\nAutre équivalent : " + other.replace("\n", " — ")
-        meaning += "\n\n" + "\n".join(entry["units"])
         examples = list(dict.fromkeys(entry["examples"]))
         sentence = "\n\n".join(examples)
-        cards.append({"w": entry["w"], "m": meaning, "s": sentence})
+        # The app files each card under one lesson sub-deck; a phrase seen in several units goes to its first one.
+        cards.append({"w": entry["w"], "m": meaning, "s": sentence, "l": entry["units"][0]})
     return cards
 
 
@@ -180,13 +179,11 @@ def validate(source_rows: list[dict], cards: list[dict[str, str]]) -> None:
     assert len(source_rows) == EXPECTED_SOURCE_ROWS
     assert len(cards) == EXPECTED_UNIQUE_FRONTS
     assert len({card["w"].casefold() for card in cards}) == len(cards)
-    units = {f"Unité {number:02d} — {title}" for number, title in enumerate(CHAPTER_TITLES.values(), 1)}
-    seen_units = {unit for card in cards for unit in units if unit in card["m"]}
-    assert seen_units == units
+    assert {card["l"] for card in cards} == set(CHAPTER_TITLES)
     assert all(any("\u0600" <= char <= "\u06ff" for char in card["w"]) for card in cards)
     assert all(card["m"].strip() and "/" not in card["m"] for card in cards)
     assert all(card["s"].strip() and "Unité " not in card["s"] for card in cards)
-    assert all(any(unit in card["m"] for unit in units) for card in cards)
+    assert all("Unité " not in card["m"] for card in cards)
 
 
 def main() -> None:
