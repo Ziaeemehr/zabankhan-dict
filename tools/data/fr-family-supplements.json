@@ -1,0 +1,197 @@
+{
+  "source": "French Wiktionary (CC BY-SA 4.0), derived terms of each source lemma",
+  "families": [
+    {
+      "root": [
+        "heureux",
+        "adjective"
+      ],
+      "members": [
+        [
+          "heureusement",
+          "adverb"
+        ],
+        [
+          "malheureux",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "rapide",
+        "adjective"
+      ],
+      "members": [
+        [
+          "rapidement",
+          "adverb"
+        ],
+        [
+          "rapidité",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "possible",
+        "adjective"
+      ],
+      "members": [
+        [
+          "possiblement",
+          "adverb"
+        ],
+        [
+          "possibilité",
+          "noun"
+        ],
+        [
+          "impossible",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "travail",
+        "noun"
+      ],
+      "members": [
+        [
+          "travailler",
+          "verb"
+        ],
+        [
+          "travailleur",
+          "noun"
+        ],
+        [
+          "travailleur",
+          "adjective"
+        ],
+        [
+          "retravailler",
+          "verb"
+        ],
+        [
+          "télétravail",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "écrire",
+        "verb"
+      ],
+      "members": [
+        [
+          "écriture",
+          "noun"
+        ],
+        [
+          "écrivain",
+          "noun"
+        ],
+        [
+          "écriteau",
+          "noun"
+        ],
+        [
+          "réécrire",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "lire",
+        "verb"
+      ],
+      "members": [
+        [
+          "relire",
+          "verb"
+        ],
+        [
+          "liseur",
+          "noun"
+        ],
+        [
+          "liseuse",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "chanter",
+        "verb"
+      ],
+      "members": [
+        [
+          "chant",
+          "noun"
+        ],
+        [
+          "chanteur",
+          "noun"
+        ],
+        [
+          "chanteuse",
+          "noun"
+        ],
+        [
+          "chanson",
+          "noun"
+        ],
+        [
+          "chantonner",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "parler",
+        "verb"
+      ],
+      "members": [
+        [
+          "parleur",
+          "noun"
+        ],
+        [
+          "parloir",
+          "noun"
+        ],
+        [
+          "parole",
+          "noun"
+        ],
+        [
+          "reparler",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "aimer",
+        "verb"
+      ],
+      "members": [
+        [
+          "aimable",
+          "adjective"
+        ],
+        [
+          "aimablement",
+          "adverb"
+        ]
+      ]
+    }
+  ]
+}

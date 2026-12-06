@@ -327,6 +327,12 @@ def resolve_word_families(headwords, demonette):
         members = [match(*item) for item in family]
         for first, second in combinations(members, 2):
             connect(first, second)
+    # Direct, source-verified supplements must survive every Démonette rebuild.
+    supplements = json.loads((ROOT / 'tools/data/fr-family-supplements.json').read_text(encoding='utf-8'))
+    for family in supplements['families']:
+        root = match(*family['root'])
+        for member in family['members']:
+            connect(root, match(*member))
     indirect = defaultdict(set)
     for lexeme, neighbors in simple_links.items():
         for neighbor in neighbors:

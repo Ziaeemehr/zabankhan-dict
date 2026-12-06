@@ -29,7 +29,10 @@ also curated so their frequently used forms remain discoverable. It includes
 the queried headword in its family. The SQLite
 `entry.word_family` column and optional 13th field of a v2 JSON entry hold the
 same list of lemma and part-of-speech pairs. Definitions stay in the target
-entries.
+entries. Direct French Wiktionary supplements for nine common roots live in
+`tools/data/fr-family-supplements.json` and are reapplied by the same resolver
+during database builds and shard-family refreshes. They use exact lemma/POS
+matches and direct bidirectional links, without joining all sibling derivatives.
 
 Word-family data is adapted from Démonette-2 by Fiammetta Namer, Nabil Hathout
 and colleagues, Demonext (ANR-17-CE23-0005), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

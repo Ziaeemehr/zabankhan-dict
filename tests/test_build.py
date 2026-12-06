@@ -23,6 +23,25 @@ def inflected(word, pos, lemma, tags):
     return dict(word=word, pos=pos, senses=[{'form_of': [{'word': lemma}], 'tags': tags}])
 
 
+class FamilySupplementTests(unittest.TestCase):
+    def test_supplements_survive_rebuild_with_exact_pos_and_no_sibling_closure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'relations.csv'
+            source.write_text('graph_1\tcat_1\tgraph_2\tcat_2\tcomplexite\n'
+                              'rapide\tAdj\trapidité\tNf\tsimple\n', encoding='utf-8')
+            rows = [('rapide', 'adjective', 5), ('rapidité', 'noun', 4),
+                    ('rapidement', 'adverb', 5), ('heureux', 'adjective', 5),
+                    ('heureux', 'noun', 1), ('heureusement', 'adverb', 5),
+                    ('malheureux', 'adjective', 5)]
+            for _ in range(2):
+                result = build.resolve_word_families(rows, source)
+                self.assertIn(('rapidement', 'adverb'), result[('rapide', 'adjective')])
+                self.assertIn(('rapide', 'adjective'), result[('rapidement', 'adverb')])
+                self.assertIn(('heureusement', 'adverb'), result[('heureux', 'adjective')])
+                self.assertNotIn(('heureux', 'noun'), result)
+                self.assertNotIn(('malheureux', 'adjective'), result[('heureusement', 'adverb')])
+
+
 class BuildTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
