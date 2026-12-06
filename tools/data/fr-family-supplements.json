@@ -464,6 +464,222 @@
           "verb"
         ]
       ]
+    },
+    {
+      "root": [
+        "sérieux",
+        "adjective"
+      ],
+      "members": [
+        [
+          "sérieusement",
+          "adverb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "récent",
+        "adjective"
+      ],
+      "members": [
+        [
+          "récemment",
+          "adverb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "fréquent",
+        "adjective"
+      ],
+      "members": [
+        [
+          "fréquemment",
+          "adverb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "violent",
+        "adjective"
+      ],
+      "members": [
+        [
+          "violemment",
+          "adverb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "évident",
+        "adjective"
+      ],
+      "members": [
+        [
+          "évidemment",
+          "adverb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "certain",
+        "adjective"
+      ],
+      "members": [
+        [
+          "certainement",
+          "adverb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "exact",
+        "adjective"
+      ],
+      "members": [
+        [
+          "exactement",
+          "adverb"
+        ],
+        [
+          "exactitude",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "précis",
+        "adjective"
+      ],
+      "members": [
+        [
+          "précisément",
+          "adverb"
+        ],
+        [
+          "précision",
+          "noun"
+        ],
+        [
+          "préciser",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "complet",
+        "adjective"
+      ],
+      "members": [
+        [
+          "complètement",
+          "adverb"
+        ],
+        [
+          "compléter",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "direct",
+        "adjective"
+      ],
+      "members": [
+        [
+          "directement",
+          "adverb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "profond",
+        "adjective"
+      ],
+      "members": [
+        [
+          "profondément",
+          "adverb"
+        ],
+        [
+          "profondeur",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "léger",
+        "adjective"
+      ],
+      "members": [
+        [
+          "légèrement",
+          "adverb"
+        ],
+        [
+          "légèreté",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "lourd",
+        "adjective"
+      ],
+      "members": [
+        [
+          "lourdement",
+          "adverb"
+        ],
+        [
+          "lourdeur",
+          "noun"
+        ],
+        [
+          "alourdir",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "régulier",
+        "adjective"
+      ],
+      "members": [
+        [
+          "régulièrement",
+          "adverb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "normal",
+        "adjective"
+      ],
+      "members": [
+        [
+          "normalement",
+          "adverb"
+        ],
+        [
+          "normalité",
+          "noun"
+        ]
+      ]
     }
   ]
 }
