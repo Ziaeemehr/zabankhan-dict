@@ -840,6 +840,262 @@
           "adjective"
         ]
       ]
+    },
+    {
+      "root": [
+        "chercher",
+        "verb"
+      ],
+      "members": [
+        [
+          "chercheur",
+          "noun"
+        ],
+        [
+          "rechercher",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "trouver",
+        "verb"
+      ],
+      "members": [
+        [
+          "trouvaille",
+          "noun"
+        ],
+        [
+          "retrouver",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "regarder",
+        "verb"
+      ],
+      "members": [
+        [
+          "regardeur",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "penser",
+        "verb"
+      ],
+      "members": [
+        [
+          "pensée",
+          "noun"
+        ],
+        [
+          "penseur",
+          "noun"
+        ],
+        [
+          "repenser",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "croire",
+        "verb"
+      ],
+      "members": [
+        [
+          "croyance",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "entendre",
+        "verb"
+      ],
+      "members": [
+        [
+          "entendement",
+          "noun"
+        ],
+        [
+          "entendu",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "porter",
+        "verb"
+      ],
+      "members": [
+        [
+          "porteur",
+          "noun"
+        ],
+        [
+          "portable",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "ouvrir",
+        "verb"
+      ],
+      "members": [
+        [
+          "rouvrir",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "fermer",
+        "verb"
+      ],
+      "members": [
+        [
+          "fermeture",
+          "noun"
+        ],
+        [
+          "refermer",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "payer",
+        "verb"
+      ],
+      "members": [
+        [
+          "paiement",
+          "noun"
+        ],
+        [
+          "payeur",
+          "noun"
+        ],
+        [
+          "payable",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "vendre",
+        "verb"
+      ],
+      "members": [
+        [
+          "vendeur",
+          "noun"
+        ],
+        [
+          "vendable",
+          "adjective"
+        ],
+        [
+          "revendre",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "acheter",
+        "verb"
+      ],
+      "members": [
+        [
+          "acheteur",
+          "noun"
+        ],
+        [
+          "achat",
+          "noun"
+        ],
+        [
+          "racheter",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "compter",
+        "verb"
+      ],
+      "members": [
+        [
+          "comptable",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "laver",
+        "verb"
+      ],
+      "members": [
+        [
+          "lavage",
+          "noun"
+        ],
+        [
+          "laveur",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "nettoyer",
+        "verb"
+      ],
+      "members": [
+        [
+          "nettoyage",
+          "noun"
+        ],
+        [
+          "nettoyeur",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "organiser",
+        "verb"
+      ],
+      "members": [
+        [
+          "organisation",
+          "noun"
+        ],
+        [
+          "réorganiser",
+          "verb"
+        ]
+      ]
     }
   ]
 }
