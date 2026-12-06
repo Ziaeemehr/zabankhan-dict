@@ -192,6 +192,278 @@
           "adverb"
         ]
       ]
+    },
+    {
+      "root": [
+        "facile",
+        "adjective"
+      ],
+      "members": [
+        [
+          "facilement",
+          "adverb"
+        ],
+        [
+          "facilité",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "difficile",
+        "adjective"
+      ],
+      "members": [
+        [
+          "difficilement",
+          "adverb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "clair",
+        "adjective"
+      ],
+      "members": [
+        [
+          "clairement",
+          "adverb"
+        ],
+        [
+          "clarté",
+          "noun"
+        ],
+        [
+          "clarifier",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "naturel",
+        "adjective"
+      ],
+      "members": [
+        [
+          "naturellement",
+          "adverb"
+        ],
+        [
+          "surnaturel",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "utile",
+        "adjective"
+      ],
+      "members": [
+        [
+          "utilement",
+          "adverb"
+        ],
+        [
+          "utilité",
+          "noun"
+        ],
+        [
+          "inutile",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "libre",
+        "adjective"
+      ],
+      "members": [
+        [
+          "librement",
+          "adverb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "fort",
+        "adjective"
+      ],
+      "members": [
+        [
+          "fortement",
+          "adverb"
+        ],
+        [
+          "fortifier",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "faible",
+        "adjective"
+      ],
+      "members": [
+        [
+          "faiblement",
+          "adverb"
+        ],
+        [
+          "faiblesse",
+          "noun"
+        ],
+        [
+          "affaiblir",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "doux",
+        "adjective"
+      ],
+      "members": [
+        [
+          "doucement",
+          "adverb"
+        ],
+        [
+          "douceur",
+          "noun"
+        ],
+        [
+          "adoucir",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "lent",
+        "adjective"
+      ],
+      "members": [
+        [
+          "lentement",
+          "adverb"
+        ],
+        [
+          "lenteur",
+          "noun"
+        ],
+        [
+          "ralentir",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "vrai",
+        "adjective"
+      ],
+      "members": [
+        [
+          "vraiment",
+          "adverb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "beau",
+        "adjective"
+      ],
+      "members": [
+        [
+          "beauté",
+          "noun"
+        ],
+        [
+          "embellir",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "grand",
+        "adjective"
+      ],
+      "members": [
+        [
+          "grandement",
+          "adverb"
+        ],
+        [
+          "grandeur",
+          "noun"
+        ],
+        [
+          "grandir",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "simple",
+        "adjective"
+      ],
+      "members": [
+        [
+          "simplement",
+          "adverb"
+        ],
+        [
+          "simplicité",
+          "noun"
+        ],
+        [
+          "simplifier",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "patient",
+        "adjective"
+      ],
+      "members": [
+        [
+          "patiemment",
+          "adverb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "actif",
+        "adjective"
+      ],
+      "members": [
+        [
+          "activement",
+          "adverb"
+        ],
+        [
+          "activité",
+          "noun"
+        ],
+        [
+          "activer",
+          "verb"
+        ]
+      ]
     }
   ]
 }

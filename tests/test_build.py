@@ -24,6 +24,22 @@ def inflected(word, pos, lemma, tags):
 
 
 class FamilySupplementTests(unittest.TestCase):
+    def test_all_checked_in_supplements_are_bidirectional_after_rebuild(self):
+        supplements = json.loads((build.ROOT / 'tools/data/fr-family-supplements.json').read_text())
+        words = {tuple(f['root']) for f in supplements['families']}
+        words.update(tuple(m) for f in supplements['families'] for m in f['members'])
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'relations.csv'
+            source.write_text('graph_1\tcat_1\tgraph_2\tcat_2\tcomplexite\n'
+                              'rapide\tAdj\trapidité\tNf\tsimple\n', encoding='utf-8')
+            result = build.resolve_word_families([(w, p, 5) for w, p in sorted(words)], source)
+            for family in supplements['families']:
+                root = tuple(family['root'])
+                for member in map(tuple, family['members']):
+                    with self.subTest(root=root, member=member):
+                        self.assertIn(member, result[root])
+                        self.assertIn(root, result[member])
+
     def test_supplements_survive_rebuild_with_exact_pos_and_no_sibling_closure(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / 'relations.csv'
