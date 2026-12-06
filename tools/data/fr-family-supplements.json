@@ -680,6 +680,166 @@
           "noun"
         ]
       ]
+    },
+    {
+      "root": [
+        "courage",
+        "noun"
+      ],
+      "members": [
+        [
+          "courageux",
+          "adjective"
+        ],
+        [
+          "décourager",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "danger",
+        "noun"
+      ],
+      "members": [
+        [
+          "dangereux",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "chance",
+        "noun"
+      ],
+      "members": [
+        [
+          "chanceux",
+          "adjective"
+        ],
+        [
+          "malchance",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "respect",
+        "noun"
+      ],
+      "members": [
+        [
+          "respecter",
+          "verb"
+        ],
+        [
+          "respectable",
+          "adjective"
+        ],
+        [
+          "respectueux",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "fête",
+        "noun"
+      ],
+      "members": [
+        [
+          "festif",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "force",
+        "noun"
+      ],
+      "members": [
+        [
+          "forcer",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "raison",
+        "noun"
+      ],
+      "members": [
+        [
+          "raisonner",
+          "verb"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "doute",
+        "noun"
+      ],
+      "members": [
+        [
+          "douter",
+          "verb"
+        ],
+        [
+          "douteux",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "valeur",
+        "noun"
+      ],
+      "members": [
+        [
+          "valeureux",
+          "adjective"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "goût",
+        "noun"
+      ],
+      "members": [
+        [
+          "goûter",
+          "verb"
+        ],
+        [
+          "goûteux",
+          "adjective"
+        ],
+        [
+          "dégoût",
+          "noun"
+        ]
+      ]
+    },
+    {
+      "root": [
+        "peur",
+        "noun"
+      ],
+      "members": [
+        [
+          "peureux",
+          "adjective"
+        ]
+      ]
     }
   ]
 }
