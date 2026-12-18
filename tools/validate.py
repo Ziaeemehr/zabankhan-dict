@@ -10,6 +10,7 @@ import csv
 import gzip
 import json
 import sqlite3
+import sys
 import unicodedata as ud
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -107,6 +108,104 @@ class Results:
         return '\n| Type | Word | POS | Ours | Reference |\n|---|---|---|---|---|\n' + ''.join(
             '| ' + ' | '.join(esc(x) for x in r) + ' |\n' for r in rows)
 
+# ---- shard pack validation (lang en; fr shares the same shard layout) ----
+MAX_SHARD_BYTES = 999_999
+PACK_KINDS = ('v2', 'learner')
+# Wire entry width per language: fr has no ipa_uk and an optional family; en has no gender
+# (slot 5 stays empty) and carries family + ipa_uk. Sense width is 5, plus antonyms for en.
+EN_ENTRY_LEN = (12, 13)
+EN_SENSE_LEN = 6
+
+
+def validate_pack(directory, lang='en', kind='v2'):
+    """Check a published shard directory. Returns (errors, stats); empty errors means valid."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from build import shard_key
+    directory = Path(directory)
+    errors = []
+    err = errors.append
+    if kind not in PACK_KINDS:
+        return [f'unknown kind {kind}'], {}
+    try:
+        index = json.loads((directory / 'index.json').read_text('utf-8'))
+    except (OSError, ValueError) as ex:
+        return [f'index.json unreadable: {ex}'], {}
+    want_format = 2 if kind == 'v2' else 1
+    if index.get('lang') != lang: err(f"index lang {index.get('lang')!r} != {lang!r}")
+    if index.get('format') != want_format: err(f"index format {index.get('format')!r} != {want_format}")
+    for k in ('version', 'entries', 'shards') + (('sources', 'credits') if lang == 'en' else ()):
+        if not index.get(k) and index.get(k) != 0: err(f'index missing {k}')
+    if lang == 'en' and kind == 'v2' and 'persian' not in index: err('index missing persian')
+    split = index.get('split', {})
+    listed = set(index.get('shards', []))
+    on_disk = {p.stem for p in directory.glob('*.json') if p.name != 'index.json' and not p.stem.startswith('reverse-')}
+    if listed != on_disk:
+        err(f'shard files differ from index: missing {sorted(listed - on_disk)[:5]}, extra {sorted(on_disk - listed)[:5]}')
+
+    def key_of(word):
+        key = shard_key(word)
+        while key in split: key = shard_key(word, len(key) + 1)
+        return key
+
+    total = persian = 0
+    ids = set()
+    targets_all, redirect_ids, headwords, learner_redirects = {}, [], set(), []
+    for key in sorted(listed & on_disk):
+        path = directory / f'{key}.json'
+        raw = path.read_bytes()
+        if len(raw) > MAX_SHARD_BYTES: err(f'{key}: {len(raw)} bytes over limit')
+        try: shard = json.loads(raw)
+        except ValueError as ex:
+            err(f'{key}: bad JSON {ex}'); continue
+        entries = shard.get('entries', []) if isinstance(shard, dict) else None
+        if not isinstance(entries, list):
+            err(f'{key}: no entries list'); continue
+        for e in entries:
+            total += 1
+            if kind == 'v2':
+                if not (isinstance(e, list) and (len(e) in EN_ENTRY_LEN if lang == 'en' else len(e) >= 12)):
+                    err(f'{key}: bad entry shape {str(e)[:60]}'); continue
+                eid, word, pos = e[0], e[1], e[2]
+                if lang == 'en' and e[5] != '': err(f'{key}/{word}: gender must be empty for en')
+                if eid in ids: err(f'{key}/{word}: duplicate id {eid}')
+                ids.add(eid)
+                if not isinstance(e[7], list) or not e[7]: err(f'{key}/{word}: no senses')
+                for s in e[7] if isinstance(e[7], list) else []:
+                    if lang == 'en' and not (isinstance(s, list) and len(s) == EN_SENSE_LEN):
+                        err(f'{key}/{word}: sense must have {EN_SENSE_LEN} slots'); break
+                    if isinstance(s, list) and len(s) > 1 and str(s[1]).strip(): persian += 1
+            else:
+                if not isinstance(e, dict) or not e.get('word') or not e.get('pos') or not e.get('senses'):
+                    err(f'{key}: bad learner entry {str(e)[:60]}'); continue
+                word = e['word']
+                headwords.add((word, e['pos']))
+                if lang == 'en' and 'gender' in e: err(f'{key}/{word}: gender not allowed for en')
+            if not word or key_of(word) != key: err(f'{key}: {word!r} belongs in shard {key_of(word) if word else None}')
+        redirects = shard.get('redirects', {})
+        for word, rs in redirects.items():
+            if key_of(word) != key: err(f'{key}: redirect {word!r} belongs in shard {key_of(word)}')
+            if kind == 'v2':
+                redirect_ids += [(key, word, r[0]) for r in rs]
+            else:
+                learner_redirects += [(key, word, tuple(r[:2])) for r in rs]
+        if kind == 'v2':
+            nlabels = len(shard.get('form_labels', []))
+            for word, rs in redirects.items():
+                for r in rs:
+                    if not (0 <= r[1] < nlabels): err(f'{key}: redirect {word!r} label index out of range')
+            targets_all.update({int(k): v for k, v in shard.get('targets', {}).items()})
+    if kind == 'v2':
+        for key, word, rid in redirect_ids:
+            if rid not in ids: err(f'{key}: redirect {word!r} points to unknown id {rid}')
+        for tid in targets_all:
+            if tid not in ids: err(f'targets entry {tid} not in pack')
+        if 'persian' in index and index['persian'] != persian:
+            err(f"index persian {index['persian']} != counted {persian}")
+    for key, word, target in learner_redirects:
+        if target not in headwords: err(f'{key}: redirect {word!r} points to unknown entry {target}')
+    if index.get('entries') != total: err(f"index entries {index.get('entries')} != counted {total}")
+    return errors, {'entries': total, 'shards': len(listed), 'persian': persian, 'version': index.get('version')}
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
@@ -117,7 +216,15 @@ def main():
     ap.add_argument('--raw', action='store_true')
     ap.add_argument('--metrics', type=Path)
     ap.add_argument('--before', type=Path)
+    ap.add_argument('--pack', type=Path, help='validate a shard directory instead of auditing the SQLite')
+    ap.add_argument('--lang', default='en')
+    ap.add_argument('--kind', default='v2', choices=PACK_KINDS)
     args = ap.parse_args()
+    if args.pack:
+        errors, stats = validate_pack(args.pack, args.lang, args.kind)
+        print(json.dumps(stats), f'{len(errors)} errors')
+        for e in errors[:50]: print('ERROR', e)
+        sys.exit(1 if errors else 0)
     global RAW
     RAW = args.raw
     with sqlite3.connect(args.db.resolve().as_uri() + '?mode=ro', uri=True) as db:
