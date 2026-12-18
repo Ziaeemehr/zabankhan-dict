@@ -619,7 +619,7 @@ def persian_equivalents(sense):
     yield sense[start:].strip()
 
 
-def reverse_shards(entries):
+def reverse_shards(entries, split=False):
     buckets = defaultdict(dict)
     for entry_id, word, pos, freq, ipa, _, _, senses, *_ in entries:
         for sense in senses:
@@ -630,16 +630,26 @@ def reverse_shards(entries):
                     continue
                 shard = f'reverse-fa-{ord(key[0]):04x}'
                 buckets[shard].setdefault((key, entry_id), [key, entry_id, word, pos, freq, ipa, equivalent])
-    encoded = {name: dumps(sorted(rows.values())).encode('utf-8')
-               for name, rows in sorted(buckets.items())}
+    encoded = {}
+    for name, rows in sorted(buckets.items()):
+        content = dumps(sorted(rows.values())).encode('utf-8')
+        if len(content) > 999_999 and split:
+            # Oversized first-letter shard: split by the first two letters (the app tries this key second).
+            parts = defaultdict(list)
+            for row in rows.values():
+                parts[f'{name}{ord(row[0][1]):04x}' if len(row[0]) > 1 else name].append(row)
+            for part, part_rows in sorted(parts.items()):
+                encoded[part] = dumps(sorted(part_rows)).encode('utf-8')
+        else:
+            encoded[name] = content
     for name, content in encoded.items():
         if len(content) > 999_999:
             raise ValueError(f'Reverse shard exceeds size limit: {name}')
     return encoded
 
 
-def write_reverse_shards(output, index, entries):
-    encoded = reverse_shards(entries)
+def write_reverse_shards(output, index, entries, split=False):
+    encoded = reverse_shards(entries, split)
     index['reverse'] = {'fa': list(encoded)}
     for name, content in encoded.items():
         path = output / f'{name}.json'
