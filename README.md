@@ -6,7 +6,18 @@ Dictionary data for the Zabankhan reading app.
 - The full SQLite file for offline use is attached to each Release.
 - Persian meanings (`fa`) are filled in over time.
 
-Sources: English Wiktionary via kaikki.org and Lexique 3.83, both CC BY-SA 4.0. This data is shared under CC BY-SA 4.0.
+## Dictionary licenses and credits
+
+The dictionary packs are shared under CC BY-SA 4.0. French uses English
+Wiktionary via kaikki.org and Lexique 3.83, both CC BY-SA 4.0.
+
+The English pack also credits Open English WordNet 2024, the CMU Pronouncing
+Dictionary, and Tatoeba. Tatoeba sentence authors are listed in the
+`tatoeba_credits.tsv` shipped with each English pack. [English pack credits](docs/english-pack.md#credits-obligations)
+
+The German v2 pack uses English Wiktionary via kaikki.org and wordfreq, both
+CC BY-SA 4.0. Persian meanings are AI generated. The pack carries these
+credits in `de/v2/index.json`. [German pack credits](docs/german-pack.md#credits)
 
 ## Word families
 

@@ -108,7 +108,7 @@ class Results:
         return '\n| Type | Word | POS | Ours | Reference |\n|---|---|---|---|---|\n' + ''.join(
             '| ' + ' | '.join(esc(x) for x in r) + ' |\n' for r in rows)
 
-# ---- shard pack validation (lang en; fr shares the same shard layout) ----
+# ---- shard pack validation ----
 MAX_SHARD_BYTES = 999_999
 PACK_KINDS = ('v2', 'learner')
 # Wire entry width per language: fr has no ipa_uk and an optional family; en has no gender
@@ -133,9 +133,9 @@ def validate_pack(directory, lang='en', kind='v2'):
     want_format = 2 if kind == 'v2' else 1
     if index.get('lang') != lang: err(f"index lang {index.get('lang')!r} != {lang!r}")
     if index.get('format') != want_format: err(f"index format {index.get('format')!r} != {want_format}")
-    for k in ('version', 'entries', 'shards') + (('sources', 'credits') if lang == 'en' else ()):
+    for k in ('version', 'entries', 'shards') + (('sources', 'credits') if lang in ('en', 'de') else ()):
         if not index.get(k) and index.get(k) != 0: err(f'index missing {k}')
-    if lang == 'en' and kind == 'v2' and 'persian' not in index: err('index missing persian')
+    if lang in ('en', 'de') and kind == 'v2' and 'persian' not in index: err('index missing persian')
     split = index.get('split', {})
     listed = set(index.get('shards', []))
     on_disk = {p.stem for p in directory.glob('*.json') if p.name != 'index.json' and not p.stem.startswith('reverse-')}
