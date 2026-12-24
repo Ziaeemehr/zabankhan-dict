@@ -1,15 +1,15 @@
-Standalone French dictionary for Persian speakers, Android 7.0 or later.
+Standalone French, Spanish and German dictionary for Persian speakers, Android 7.0 or later.
 
-- New Appearance settings: adjust dictionary text size, follow the device theme or choose light/dark, and select default, warm or cool backgrounds.
-- Preview appearance changes and reset them to defaults.
-- Refreshed search result cards and dictionary reading layout.
+New in 1.1.0:
 
-- Download all dictionary packs once (about 170 MB) for offline search, definitions and word families.
-- Persian, English and French views, tappable French words, recent words and text selection from other apps.
-- Reverso conjugation links for verbs.
-- Online French Edge speech with device speech fallback offline.
-- Light and dark themes with Persian typography.
+- Spanish and German dictionaries (experimental), each with Persian and English meanings, gender, plurals and conjugation. Persian meanings are AI-generated.
+- New design for several languages: tap the flag to change the dictionary language.
+- Switch a word between Persian, English and its own language with one tap. The app remembers your choice for the next word.
+- Spanish-to-Spanish and German-to-German definitions for most common words, alongside the French ones.
+- Examples, expressions, conjugation and word family sections stay open or closed as you left them.
+- Download each language separately for offline use: French about 185 MB, Spanish 23 MB, German 30 MB.
+- Online speech for all three languages, with device speech as the offline fallback.
 
-The release APK uses a release signing key. If the debug version is installed, Android requires uninstalling it before installing this APK; uninstalling removes downloaded packs, recent words and settings. Subsequent releases signed with the same key can update in place.
+Known limits: Spanish and German example sentences are translated into English only, and some words have no native-language definition.
 
-Dictionary data and its existing releases are unchanged by this Android release.
+This version updates 1.0.x in place and keeps recent words, settings and downloaded packs. If a debug build is installed, Android requires uninstalling it first, which removes its data.
