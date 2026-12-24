@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add Persian reverse-search shards to an English or German v2 pack after import."""
+"""Add Persian reverse-search shards to an English, German or Spanish v2 pack after import."""
 import argparse
 import json
 from pathlib import Path
@@ -10,7 +10,7 @@ import build
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pack", type=Path, nargs="?", help="pack directory (defaults to LANG/v2)")
-    parser.add_argument("--lang", choices=("en", "de"))
+    parser.add_argument("--lang", choices=("en", "de", "es"))
     args = parser.parse_args(argv)
     out = args.pack if args.pack is not None else Path(args.lang or "en") / "v2"
     index_path = out / "index.json"

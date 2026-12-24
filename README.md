@@ -19,6 +19,9 @@ The German v2 pack uses English Wiktionary via kaikki.org and wordfreq, both
 CC BY-SA 4.0. Persian meanings are AI generated. The pack carries these
 credits in `de/v2/index.json`. [German pack credits](docs/german-pack.md#credits)
 
+The Spanish v2 pack has the same sources, licences and credits, in
+`es/v2/index.json`. [Spanish pack credits](docs/spanish-pack.md#credits)
+
 ## Word families
 
 Download [Démonette-2.0's relations.csv](https://osf.io/download/8qcsw/) and pass it to the v2 build.

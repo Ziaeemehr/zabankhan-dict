@@ -58,6 +58,17 @@ class GermanPackTests(unittest.TestCase):
         self.assertEqual(index_path.read_bytes(), first)
         self.assertEqual(list(self.target.parent.iterdir()), [self.target])
 
+    def test_spanish_pack_gets_its_own_credits(self):
+        make_pack(self.source, ['Haus'])
+        index_path = self.source / 'index.json'
+        write(index_path, json.loads(index_path.read_text()) | {'lang': 'es'})
+        with self.assertRaisesRegex(SystemExit, 'German'):
+            import_en.import_pack(self.source, root=self.root, lang='de')
+        import_en.import_pack(self.source, root=self.root, lang='es')
+        index = json.loads((self.root / 'es/v2/index.json').read_text())
+        self.assertEqual(index['lang'], 'es')
+        self.assertIn('kaikki.org/dictionary/Spanish/', index['sources'])
+
     def test_reverse_shards_match_app_layout(self):
         make_pack(self.source, ['Haus'])
         import_en.import_pack(self.source, root=self.root, lang='de')
