@@ -42,7 +42,7 @@ object Languages {
     )
     val SPANISH = LanguageSpec(
         code = "es", ttsLocale = "es-ES",
-        approximateEntriesThousands = 17, approximatePackMegabytes = 23,
+        approximateEntriesThousands = 34, approximatePackMegabytes = 44,
         ownDictionaryAvailable = true,
         experimental = true,
         monolingualPackId = "es/monolingual",
@@ -63,7 +63,7 @@ object Languages {
     )
     val GERMAN = LanguageSpec(
         code = "de", ttsLocale = "de-DE",
-        approximateEntriesThousands = 13, approximatePackMegabytes = 30,
+        approximateEntriesThousands = 29, approximatePackMegabytes = 57,
         ownDictionaryAvailable = true,
         experimental = true,
         monolingualPackId = "de/monolingual",
