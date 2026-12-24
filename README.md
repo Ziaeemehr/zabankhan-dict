@@ -68,7 +68,7 @@ Zabankhan reader. Choose French, Spanish (experimental), or German (experimental
 The app downloads shards from this repository's GitHub Pages site on demand and
 caches them. Tap the flag to change language, and use the download button to save
 the selected dictionary with its native-language definitions: French takes about
-185 MB, Spanish 23 MB and German 30 MB. A complete
+185 MB, Spanish 44 MB and German 57 MB. A complete
 download stays available without checking the network. To fetch a newer edition,
 delete the downloads in the app and download again.
 
