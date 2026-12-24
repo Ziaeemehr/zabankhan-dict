@@ -14,6 +14,7 @@ import kotlinx.serialization.json.*
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
+import java.text.Normalizer
 
 private val accents = buildMap<Char, Char> {
     listOf("àáâãäåāăąǎ" to 'a', "çćĉċč" to 'c', "ď" to 'd', "èéêëēĕėęě" to 'e',
@@ -23,10 +24,14 @@ private val accents = buildMap<Char, Char> {
         "ýÿŷ" to 'y', "źżž" to 'z').forEach { (letters, plain) -> letters.forEach { put(it, plain) } }
 }
 
-fun normalizeDictionaryQuery(value: String): String = buildString {
+fun normalizeDictionaryQuery(value: String): String = foldDictionaryQuery(value)
+
+private fun foldDictionaryQuery(value: String, distinctAccents: String = ""): String = buildString {
     value.lowercase().forEach { c ->
         if (c.category != CharCategory.NON_SPACING_MARK && c.category != CharCategory.COMBINING_SPACING_MARK &&
-            c.category != CharCategory.ENCLOSING_MARK) append(accents[c] ?: if (c == '’') '\'' else c)
+            c.category != CharCategory.ENCLOSING_MARK) {
+            append(if (c in distinctAccents) c else accents[c] ?: if (c == '’') '\'' else c)
+        }
     }
 }.trim().split(Regex("\\s+")).filter(String::isNotEmpty).joinToString(" ")
 
@@ -35,10 +40,14 @@ fun dictionaryLookupCandidates(value: String, lang: LanguageSpec): List<String> 
     dictionarySpellings(value, lang).map(::normalizeDictionaryQuery).distinct()
 
 private fun dictionarySpelling(value: String): String =
-    value.lowercase().replace('’', '\'').trim().split(Regex("\\s+")).joinToString(" ")
+    value.replace('’', '\'').trim().split(Regex("\\s+")).joinToString(" ")
 
 private fun dictionarySpellings(value: String, lang: LanguageSpec): List<String> {
-    var rest = dictionarySpelling(value)
+    val unquoted = value.trim { it.isWhitespace() || it in lang.dictionaryIgnoredPunctuation }
+    var rest = dictionarySpelling(
+        if (lang.code == Languages.GERMAN.code) Normalizer.normalize(unquoted, Normalizer.Form.NFC)
+        else unquoted.lowercase(),
+    )
     if (rest.isEmpty()) return emptyList()
     val candidates = mutableListOf(rest)
     val articles = lang.dictionaryLeadingArticles.map(::normalizeDictionaryQuery).sortedByDescending { it.length }
@@ -61,6 +70,20 @@ fun dictionaryShardKey(word: String, split: Set<String> = emptySet()): String {
     var result = key(width)
     while (result in split) { width += 1; result = key(width) }
     return result
+}
+
+// Spanish shares v2 shards for n and ñ, then compares the original strings within the shard.
+private fun dictionaryMatchKey(value: String, lang: LanguageSpec): String =
+    if (lang.matchDistinctAccents.isEmpty()) "" else foldDictionaryQuery(
+        Normalizer.normalize(value, Normalizer.Form.NFC), lang.matchDistinctAccents,
+    )
+
+private fun matchDictionarySpelling(
+    value: String, query: String, lang: LanguageSpec, prefix: Boolean = false,
+): Boolean {
+    if (lang.matchDistinctAccents.isEmpty()) return true
+    val normalized = dictionaryMatchKey(value, lang)
+    return if (prefix) normalized.startsWith(query) else normalized == query
 }
 
 private fun dictionaryWords(value: String): List<String> = normalizeDictionaryQuery(value)
@@ -127,6 +150,23 @@ data class DictionaryDownload(
     val complete get() = total > 0 && completed == total
 }
 
+internal fun LanguageSpec.isOfflineReady(main: DictionaryDownload?, definitions: DictionaryDownload?): Boolean =
+    main?.complete == true && (monolingualPackId == null || definitions?.complete == true)
+
+internal fun Entry.displayDictionaryHeadword(lang: LanguageSpec): String {
+    if (!lang.dictionaryHeadwordArticles || pos !in setOf("noun", "proper noun")) return word
+    if (lang.code == Languages.GERMAN.code) {
+        val articles = gender.split('/').mapNotNull(lang.dictionaryNounArticles::get).distinct()
+        return if (articles.isEmpty()) word else articles.joinToString("/") + " " + word
+    }
+    val article = lang.dictionaryNounArticles[gender] ?: return word
+    if (gender == "f") {
+        lang.dictionaryFeminineArticleOverrides[word.lowercase()]?.let { return "$it $word" }
+        if (lang.dictionaryUncertainFeminineArticle?.containsMatchIn(word) == true) return word
+    }
+    return "$article $word"
+}
+
 data class DictionaryIndex(
     val lang: String, val format: Int, val version: JsonElement, val entries: Int, val persian: Int,
     val shards: List<String>, val split: Map<String, JsonElement>, val audio_prefixes: List<String>,
@@ -139,8 +179,29 @@ data class DictionaryShard(val entries: List<Entry>, val redirects: Map<String, 
 private fun DictionaryShard.redirectsFor(query: String): List<DictionaryRedirect> =
     redirects.filterKeys { normalizeDictionaryQuery(it) == query }.values.flatten()
 
-private fun List<DictionaryRedirect>.preferSpelling(spelling: String): List<DictionaryRedirect> =
-    filter { dictionarySpelling(it.form) == spelling }.ifEmpty { this }
+private fun List<DictionaryRedirect>.preferSpelling(spelling: String, preferCase: Boolean): List<DictionaryRedirect> {
+    val matches = filter { dictionarySpelling(it.form).lowercase() == spelling.lowercase() }.ifEmpty { this }
+    return if (preferCase) matches.sortedByDescending { dictionarySpelling(it.form) == spelling } else matches
+}
+
+private fun headwordSpellingOrder(spellings: List<String>, preferCase: Boolean): Comparator<Entry> {
+    val folded = spellings.map { it.lowercase() }.toSet()
+    return compareByDescending<Entry> {
+        val spelling = dictionarySpelling(it.word)
+        when {
+            preferCase && spelling in spellings -> 2
+            spelling.lowercase() in folded -> 1
+            else -> 0
+        }
+    }
+}
+
+// A typed inflection such as "wäre" should precede a headword that only matches after folding.
+private fun List<Entry>.typedSpellingsFirst(spellings: List<String>, redirects: List<DictionaryRedirect>): List<Entry> {
+    val folded = spellings.map { it.lowercase() }.toSet()
+    val typedForms = redirects.filter { dictionarySpelling(it.form).lowercase() in folded }.map { it.entryId }.toSet()
+    return sortedByDescending { dictionarySpelling(it.word).lowercase() in folded || it.id in typedForms }
+}
 
 private fun List<MonolingualEntry>.excludeOtherSpellings(
     allRedirects: List<DictionaryRedirect>, chosenRedirects: List<DictionaryRedirect>,
@@ -547,6 +608,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
             val index = index(lang)
             val splitParents = index.split.keys
             val spellings = dictionarySpellings(word, lang)
+            val preferCase = lang.code == Languages.GERMAN.code
             val candidates = spellings.map(::normalizeDictionaryQuery).distinct()
             val exact = mutableListOf<Entry>()
             val redirects = mutableListOf<DictionaryRedirect>()
@@ -555,10 +617,14 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
                 val query = normalizeDictionaryQuery(spelling)
                 val key = dictionaryShardKey(query, splitParents)
                 val queryShard = if (key in index.shards) shard(lang, index, key) else null
-                exact += queryShard?.entries.orEmpty().filter { normalizeDictionaryQuery(it.word) == query }
+                val spellingKey = dictionaryMatchKey(spelling, lang)
+                exact += queryShard?.entries.orEmpty().filter {
+                    normalizeDictionaryQuery(it.word) == query && matchDictionarySpelling(it.word, spellingKey, lang)
+                }
                 val matches = queryShard?.redirectsFor(query).orEmpty()
+                    .filter { matchDictionarySpelling(it.form, spellingKey, lang) }
                 allRedirects += matches
-                redirects += matches.preferSpelling(spelling)
+                redirects += matches.preferSpelling(spelling, preferCase)
             }
             val resolved = redirects.distinctBy { it.entryId to it.pos }.mapNotNull { redirect ->
                 val key = dictionaryShardKey(redirect.lemma, splitParents)
@@ -566,11 +632,12 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
                 targetShard?.entries?.firstOrNull { it.id == redirect.entryId && it.pos == redirect.pos }
             }.distinctBy { it.id }
             // Same headword, several POS: the more frequent POS leads (pendant: preposition before noun), then the richer entry.
-            val direct = exact.distinctBy { it.id }.sortedWith(compareByDescending<Entry> { dictionarySpelling(it.word) in spellings }
+            val direct = exact.distinctBy { it.id }.sortedWith(headwordSpellingOrder(spellings, preferCase)
                 .thenByDescending { it.freq }.thenByDescending { it.senses.size })
             val queriedDefinitions = monolingualEntries(lang, candidates)
             val supplemental = queriedDefinitions.excludeOtherSpellings(allRedirects, redirects).missingHeadwords(direct + resolved)
             val bases = (direct + supplemental + resolved).distinctBy { it.id }
+                .let { if (preferCase) it.typedSpellingsFirst(spellings, redirects) else it }
                 .filter { exactEntry == null || (it.word == exactEntry.word && it.pos == exactEntry.pos) }
             val idiomWords = sentence?.let(::dictionaryWords).orEmpty()
             val idiomNames = bases.flatMap { it.expressions }.filter { dictionaryIdiomMatches(it, sentence.orEmpty()) }.distinct()
@@ -601,7 +668,12 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
                         .filterNot { it in excluded }.distinct(),
                 )
             }
-            DictionaryLookup(word, enriched, if (exactEntry == null) redirects else emptyList(), idioms)
+            val via = when {
+                exactEntry == null -> redirects
+                word == exactEntry.word -> emptyList()
+                else -> redirects.filter { it.lemma == exactEntry.word && it.pos == exactEntry.pos }
+            }
+            DictionaryLookup(word, enriched, via, idioms)
         }
     }
     suspend fun wordFamily(entry: Entry, lang: LanguageSpec): List<Entry> = withContext(Dispatchers.IO) {
@@ -646,15 +718,20 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
     }
 
     suspend fun completeHeadwords(prefix: String, lang: LanguageSpec): List<String> = withContext(Dispatchers.IO) {
-        val query = normalizeDictionaryQuery(prefix)
+        val spelling = prefix.trim { it.isWhitespace() || it in lang.dictionaryIgnoredPunctuation }
+        val query = normalizeDictionaryQuery(spelling)
+        val spellingKey = dictionaryMatchKey(spelling, lang)
         if (!lang.ownDictionaryAvailable || query.length < 2) return@withContext emptyList()
         mutex.withLock {
             val index = index(lang)
             val suggestions = linkedSetOf<String>()
             for (shardKey in index.prefixShardKeys(query)) {
                 val entries = safeShard(lang, index, shardKey)?.entries.orEmpty()
-                for (entry in entries.filter { normalizeDictionaryQuery(it.word).let { word -> word.startsWith(query) && word != query } }
-                    .sortedBy { it.rank }) {
+                for (entry in entries.filter {
+                    val word = normalizeDictionaryQuery(it.word)
+                    word.startsWith(query) && word != query &&
+                        matchDictionarySpelling(it.word, spellingKey, lang, prefix = true)
+                }.sortedBy { it.rank }) {
                     suggestions += entry.word
                     if (suggestions.size == 6) break
                 }
@@ -664,11 +741,20 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
         }
     }
 
-    suspend fun search(prefix: String, lang: LanguageSpec, limit: Int = 30, target: String = Languages.ENGLISH.code): List<Entry> = withContext(Dispatchers.IO) {
+    suspend fun search(prefix: String, lang: LanguageSpec, limit: Int = 30, target: String = Languages.ENGLISH.code): List<Entry> {
+        val exact = searchSpelling(prefix, lang, limit, target)
+        if (lang.matchDistinctAccents.isEmpty() || exact.size >= limit ||
+            lang.matchDistinctAccents.any { it in dictionaryMatchKey(prefix, lang) }) return exact
+        val fallback = searchSpelling(prefix, lang.copy(matchDistinctAccents = ""), limit, target)
+        return (exact + fallback).distinctBy { it.id }.take(limit)
+    }
+
+    private suspend fun searchSpelling(prefix: String, lang: LanguageSpec, limit: Int, target: String): List<Entry> = withContext(Dispatchers.IO) {
         if (!lang.ownDictionaryAvailable || prefix.isBlank() || limit <= 0) return@withContext emptyList()
         mutex.withLock {
             val index = index(lang)
             val spellings = dictionarySpellings(prefix, lang)
+            val preferCase = lang.code == Languages.GERMAN.code
             val loadedShards = mutableMapOf<String, DictionaryShard>()
             suspend fun load(key: String) = loadedShards[key] ?: shard(lang, index, key).also { loadedShards[key] = it }
             val exact = mutableListOf<Entry>()
@@ -684,27 +770,39 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
                     return if (lemmaKey !in index.shards) null else load(lemmaKey).entries.firstOrNull { it.id == redirect.entryId && it.pos == redirect.pos }
                 }
                 val shard = if (key in index.shards) load(key) else null
-                exact += shard?.entries.orEmpty().filter { normalizeDictionaryQuery(it.word) == query }
+                val spellingKey = dictionaryMatchKey(spelling, lang)
+                exact += shard?.entries.orEmpty().filter {
+                    normalizeDictionaryQuery(it.word) == query && matchDictionarySpelling(it.word, spellingKey, lang)
+                }
                 val matches = shard?.redirectsFor(query).orEmpty()
+                    .filter { matchDictionarySpelling(it.form, spellingKey, lang) }
                 allRedirects += matches
-                val chosen = matches.preferSpelling(spelling)
+                val chosen = matches.preferSpelling(spelling, preferCase)
                 chosenRedirects += chosen
                 chosen.mapNotNullTo(exactRedirects) { resolve(it) }
                 for (prefixKey in index.prefixShardKeys(query)) {
                     val prefixShard = if (prefixKey == key) shard else safeShard(lang, index, prefixKey)
-                    prefixMatches += prefixShard?.entries.orEmpty().filter { normalizeDictionaryQuery(it.word).startsWith(query) }
+                    prefixMatches += prefixShard?.entries.orEmpty().filter {
+                        normalizeDictionaryQuery(it.word).startsWith(query) &&
+                            matchDictionarySpelling(it.word, spellingKey, lang, prefix = true)
+                    }
                 }
                 for ((form, redirects) in shard?.redirects.orEmpty()) {
                     val normalized = normalizeDictionaryQuery(form)
-                    if (normalized != query && normalized.startsWith(query)) redirects.mapNotNullTo(prefixMatches) { resolve(it) }
+                    if (normalized != query && normalized.startsWith(query)) {
+                        redirects.filter { matchDictionarySpelling(it.form, spellingKey, lang, prefix = true) }
+                            .mapNotNullTo(prefixMatches) { resolve(it) }
+                    }
                 }
             }
             val candidates = spellings.map(::normalizeDictionaryQuery).distinct()
             val supplemental = monolingualEntries(lang, candidates).excludeOtherSpellings(allRedirects, chosenRedirects)
                 .missingHeadwords(exact + exactRedirects + prefixMatches)
-            val direct = exact.sortedWith(compareByDescending<Entry> { dictionarySpelling(it.word) in spellings }.thenBy { it.rank })
-            val matches = (direct + supplemental + exactRedirects.sortedBy { it.rank } + prefixMatches.sortedBy { it.rank })
-                .distinctBy { it.id }.take(limit)
+            val direct = exact.sortedWith(headwordSpellingOrder(spellings, preferCase).thenBy { it.rank })
+            val redirected = if (preferCase) exactRedirects else exactRedirects.sortedBy { it.rank }
+            val exactMatches = (direct + supplemental + redirected).distinctBy { it.id }
+                .let { if (preferCase) it.typedSpellingsFirst(spellings, chosenRedirects) else it }
+            val matches = (exactMatches + prefixMatches.sortedBy { it.rank }).distinctBy { it.id }.take(limit)
             if (target != lang.code) return@withLock matches
             val words = matches.map { it.word }.distinct()
             val definitions = monolingualEntries(lang, words).groupBy { DictionaryHeadword(it.word, it.pos) }
@@ -744,7 +842,19 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
                 val rows = if (cached?.first == path) cached.second else reverseShard(lang, key).also {
                     recentReverseShard = path to it
                 }
-                rows.searchPersian(query, limit)
+                val hits = rows.searchPersian(query, limit)
+                if (!lang.dictionaryHeadwordArticles) return@withLock hits
+                // Reverse rows have no gender. Read each relevant forward shard once for noun articles.
+                val entriesByShard = mutableMapOf<String, Map<Long, Entry>>()
+                hits.map { hit ->
+                    if (hit.headword.pos !in setOf("noun", "proper noun")) return@map hit
+                    val shardKey = dictionaryShardKey(hit.headword.word, idx.split.keys)
+                    val entries = entriesByShard[shardKey] ?: (
+                        if (shardKey in idx.shards) safeShard(lang, idx, shardKey)?.entries.orEmpty().associateBy { it.id }
+                        else emptyMap()
+                    ).also { entriesByShard[shardKey] = it }
+                    entries[hit.id]?.let { hit.copy(displayWord = it.displayDictionaryHeadword(lang)) } ?: hit
+                }
             }
         }
 
@@ -831,6 +941,10 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
                 val version = runCatching { json.parseToJsonElement(raw).jsonObject["version"] }.getOrNull()
                 val own = read(base / "index.json")?.let { runCatching { json.parseToJsonElement(it).jsonObject["version"] }.getOrNull() }
                 if (version == null || version == JsonNull) return@mapNotNull null
+                // Versions are build timestamps: a sibling with an older build must not replace our newer pack.
+                val ownBuild = (own as? JsonPrimitive)?.longOrNull
+                val peerBuild = (version as? JsonPrimitive)?.longOrNull
+                if (ownBuild != null && peerBuild != null && ownBuild > peerBuild) return@mapNotNull null
                 val missing = if (own == version) keys.filterNot { fs.exists(base / "$it.json") } else keys
                 if (missing.isEmpty()) null else Triple(dir, raw, missing).also {
                     if (own != version) fs.deleteRecursively(base, mustExist = false)

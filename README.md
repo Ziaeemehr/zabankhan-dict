@@ -60,14 +60,16 @@ The `calmement` example also uses the documented family in French Wiktionary
 **[Download the latest Android release](https://github.com/Ziaeemehr/zabankhan-dict/releases/latest)** — open **Assets** and download the `.apk` file. This link always points to the latest release.
 
 `android/` holds a standalone dictionary app built on the same lookup code as the
-Zabankhan reader. It downloads shards from this repository's GitHub Pages site on
-demand and caches them. Open **Offline** and tap **Download for offline use**
-to save the dictionary and French definitions. The current packs take about
-170 MB on disk. A complete download stays available without checking the network.
-To fetch a newer edition, delete the downloads in the app and download again.
+Zabankhan reader. Choose French, Spanish (experimental), or German (experimental).
+The app downloads shards from this repository's GitHub Pages site on demand and
+caches them. Open **Offline** and tap **Download for offline use** to save the
+selected dictionary, including
+definitions for French. The French packs take about 170 MB on disk. A complete
+download stays available without checking the network. To fetch a newer edition,
+delete the downloads in the app and download again.
 
-French verb entries link to Reverso's online conjugation page. Dictionary lookup
-does not depend on Reverso.
+French, Spanish, and German verb entries link to Reverso's online conjugation page.
+Dictionary lookup does not depend on Reverso.
 
 ```sh
 cd android

@@ -29,16 +29,16 @@ internal object EdgeProtocol {
         }) }
     }
 
-    fun ssml(text: String) =
-        "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='fr-FR'>" +
-        "<voice name='fr-FR-DeniseNeural'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>" +
+    fun ssml(text: String, lang: LanguageSpec) =
+        "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${lang.ttsLocale}'>" +
+        "<voice name='${lang.onlineVoice}'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>" +
         escape(text) + "</prosody></voice></speak>"
 
     fun config(timestamp: String) = "X-Timestamp:$timestamp\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n" +
         """{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}""" + "\r\n"
 
-    fun ssmlFrame(id: String, timestamp: String, text: String) =
-        "X-RequestId:$id\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${timestamp}Z\r\nPath:ssml\r\n\r\n${ssml(text)}"
+    fun ssmlFrame(id: String, timestamp: String, text: String, lang: LanguageSpec) =
+        "X-RequestId:$id\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${timestamp}Z\r\nPath:ssml\r\n\r\n${ssml(text, lang)}"
 
     fun headers(raw: String): Map<String, String> = raw.split("\r\n").mapNotNull {
         val colon = it.indexOf(':')

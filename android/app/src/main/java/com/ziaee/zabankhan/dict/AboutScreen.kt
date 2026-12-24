@@ -145,12 +145,14 @@ internal fun AboutScreen(onBack: () -> Unit) {
             }
 
             AboutSection(stringResource(R.string.about_credits)) {
-                Text(
-                    stringResource(R.string.source_credit),
-                    Modifier.padding(12.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Languages.learnable.forEach { lang ->
+                    Text(
+                        sourceCredit(lang),
+                        Modifier.padding(12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

@@ -12,9 +12,12 @@ class EdgeProtocolTest {
     }
 
     @Test fun speechEscapesDictionaryText() {
-        val ssml = EdgeProtocol.ssml("L'eau & <air> \"oui\"\u000b")
+        val ssml = EdgeProtocol.ssml("L'eau & <air> \"oui\"\u000b", Languages.FRENCH)
         assertTrue(ssml.contains("L&apos;eau &amp; &lt;air&gt; &quot;oui&quot; "))
         assertTrue(ssml.contains("fr-FR-DeniseNeural"))
+        val spanish = EdgeProtocol.ssml("¡Hola!", Languages.SPANISH)
+        assertTrue(spanish.contains("xml:lang='es-ES'"))
+        assertTrue(spanish.contains("name='es-ES-ElviraNeural'"))
     }
 
     @Test fun rejectsMalformedAudioFrames() {

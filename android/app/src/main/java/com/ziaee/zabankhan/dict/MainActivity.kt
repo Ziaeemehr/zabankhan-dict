@@ -17,12 +17,16 @@ import io.ktor.client.plugins.HttpTimeout
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
 import okio.Path.Companion.toPath
 
 private val lightDictionaryColors = lightColorScheme(
@@ -60,17 +64,19 @@ private val dictionaryFont = FontFamily(
     Font(R.font.vazirmatn_semibold, FontWeight.SemiBold),
 )
 private val dictionaryTypography = Typography().let { base ->
+    // Screens are laid out LTR; direction follows each text so Persian sentences with numbers stay in order.
+    fun TextStyle.persian() = copy(fontFamily = dictionaryFont, textDirection = TextDirection.Content)
     base.copy(
-        headlineMedium = base.headlineMedium.copy(fontFamily = dictionaryFont),
-        titleLarge = base.titleLarge.copy(fontFamily = dictionaryFont),
-        titleMedium = base.titleMedium.copy(fontFamily = dictionaryFont),
-        titleSmall = base.titleSmall.copy(fontFamily = dictionaryFont),
-        bodyLarge = base.bodyLarge.copy(fontFamily = dictionaryFont),
-        bodyMedium = base.bodyMedium.copy(fontFamily = dictionaryFont),
-        bodySmall = base.bodySmall.copy(fontFamily = dictionaryFont),
-        labelLarge = base.labelLarge.copy(fontFamily = dictionaryFont),
-        labelMedium = base.labelMedium.copy(fontFamily = dictionaryFont),
-        labelSmall = base.labelSmall.copy(fontFamily = dictionaryFont),
+        headlineMedium = base.headlineMedium.persian(),
+        titleLarge = base.titleLarge.persian(),
+        titleMedium = base.titleMedium.persian(),
+        titleSmall = base.titleSmall.persian(),
+        bodyLarge = base.bodyLarge.persian(),
+        bodyMedium = base.bodyMedium.persian(),
+        bodySmall = base.bodySmall.persian(),
+        labelLarge = base.labelLarge.persian(),
+        labelMedium = base.labelMedium.persian(),
+        labelSmall = base.labelSmall.persian(),
     )
 }
 
@@ -84,6 +90,8 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val initial = intent.sharedText()
         setContent {
+            var lang by remember { mutableStateOf(Languages.byCode(prefs.getString("language", null))) }
+            var initialQuery by rememberSaveable { mutableStateOf(initial) }
             var appearance by remember { mutableStateOf(Appearance.read(prefs)) }
             val systemDark = isSystemInDarkTheme()
             val dark = when (appearance.theme) {
@@ -99,19 +107,27 @@ class MainActivity : ComponentActivity() {
                 )
             }
             MaterialTheme(colorScheme = appearance.paper.colors(baseColors, dark), typography = dictionaryTypography) {
-                DictionaryScreen(
-                    dictionary = dictionary,
-                    lang = Languages.FRENCH,
-                    initialQuery = initial,
-                    initialTarget = prefs.getString("target", Languages.PERSIAN.code) ?: Languages.PERSIAN.code,
-                    onTargetChange = { prefs.edit().putString("target", it).apply() },
-                    speak = speech::speak,
-                    appearance = appearance,
-                    onAppearanceChange = {
-                        appearance = it
-                        it.save(prefs)
-                    },
-                )
+                key(lang.code) {
+                    DictionaryScreen(
+                        dictionary = dictionary,
+                        lang = lang,
+                        onLanguageChange = {
+                            speech.stop()
+                            initialQuery = ""
+                            prefs.edit().putString("language", it.code).apply()
+                            lang = it
+                        },
+                        initialQuery = initialQuery,
+                        initialTarget = prefs.getString("target", Languages.PERSIAN.code) ?: Languages.PERSIAN.code,
+                        onTargetChange = { prefs.edit().putString("target", it).apply() },
+                        speak = { speech.speak(it, lang) },
+                        appearance = appearance,
+                        onAppearanceChange = {
+                            appearance = it
+                            it.save(prefs)
+                        },
+                    )
+                }
             }
         }
     }

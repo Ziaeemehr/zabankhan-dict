@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Online French voice, with immediate device speech offline and fallback on service failure. */
+/** Online dictionary voice, with immediate device speech offline and fallback on service failure. */
 internal class DictionarySpeech(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val http = OkHttpClient.Builder().connectTimeout(3, TimeUnit.SECONDS).build()
@@ -27,20 +27,19 @@ internal class DictionarySpeech(private val context: Context) {
     private var player: MediaPlayer? = null
     private val audioFile = File(context.cacheDir, "dictionary-speech.mp3")
     private var deviceReady = false
-    private var pending: String? = null
+    private var pending: Pair<String, LanguageSpec>? = null
     private var device: TextToSpeech? = null
 
     init {
         device = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 deviceReady = true
-                device?.language = Locale.FRENCH
-                pending?.let(::speakOnDevice)
+                pending?.let { (text, lang) -> speakOnDevice(text, lang) }
             }
         }
     }
 
-    fun speak(text: String) {
+    fun speak(text: String, lang: LanguageSpec) {
         val previous = job
         stop()
         if (text.isBlank()) return
@@ -49,11 +48,11 @@ internal class DictionarySpeech(private val context: Context) {
             val network = context.getSystemService(ConnectivityManager::class.java)
             val online = network.getNetworkCapabilities(network.activeNetwork)
                 ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-            if (!online) { speakOnDevice(text); return@launch }
+            if (!online) { speakOnDevice(text, lang); return@launch }
             try {
                 // shortcut: Edge handles up to 4000 characters; add chunking if longer speech is needed.
                 require(text.length <= 4000)
-                val audio = synthesize(text)
+                val audio = synthesize(text, lang)
                 withContext(Dispatchers.IO) { audioFile.writeBytes(audio) }
                 ensureActive()
                 player = MediaPlayer().apply {
@@ -62,26 +61,27 @@ internal class DictionarySpeech(private val context: Context) {
                     setDataSource(audioFile.absolutePath)
                     setOnPreparedListener { it.start(); Log.d("DictionarySpeech", "Edge playback started") }
                     setOnCompletionListener { releasePlayer() }
-                    setOnErrorListener { _, _, _ -> releasePlayer(); speakOnDevice(text); true }
+                    setOnErrorListener { _, _, _ -> releasePlayer(); speakOnDevice(text, lang); true }
                     prepareAsync()
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 releasePlayer()
-                speakOnDevice(text)
+                speakOnDevice(text, lang)
             }
         }
     }
 
-    private fun speakOnDevice(text: String) {
-        if (!deviceReady) { pending = text; return }
+    private fun speakOnDevice(text: String, lang: LanguageSpec) {
+        if (!deviceReady) { pending = text to lang; return }
         pending = null
         Log.d("DictionarySpeech", "Device playback requested")
+        device?.language = Locale.forLanguageTag(lang.ttsLocale)
         device?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dictionary")
     }
 
-    private suspend fun synthesize(text: String): ByteArray = withTimeoutOrNull(8_000) {
+    private suspend fun synthesize(text: String, lang: LanguageSpec): ByteArray = withTimeoutOrNull(8_000) {
         suspendCancellableCoroutine { continuation ->
             fun id() = UUID.randomUUID().toString().replace("-", "")
             val now = System.currentTimeMillis()
@@ -101,7 +101,7 @@ internal class DictionarySpeech(private val context: Context) {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     val timestamp = EdgeProtocol.timestamp(now)
                     webSocket.send(EdgeProtocol.config(timestamp))
-                    webSocket.send(EdgeProtocol.ssmlFrame(id(), timestamp, text))
+                    webSocket.send(EdgeProtocol.ssmlFrame(id(), timestamp, text, lang))
                 }
                 override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
                     try {

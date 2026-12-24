@@ -18,6 +18,167 @@ import kotlin.test.assertFails
 class OwnDictionaryTest {
 
 
+    @Test fun savedLanguageDefaultsToFrenchAndRecentKeysAreSeparate() {
+        assertEquals(Languages.FRENCH, Languages.byCode(null))
+        assertEquals(Languages.FRENCH, Languages.byCode("unknown"))
+        assertEquals(Languages.SPANISH, Languages.byCode("es"))
+        assertEquals("recent", Languages.FRENCH.recentKey)
+        assertEquals("recent_es", Languages.SPANISH.recentKey)
+        assertEquals(Languages.GERMAN, Languages.byCode("DE"))
+        assertEquals("recent_de", Languages.GERMAN.recentKey)
+    }
+
+    @Test fun spanishSearchFallsBackToEnyeButLookupKeepsSpellingsSeparate() = runTest {
+        val lang = Languages.SPANISH
+        val split = setOf("an", "pi")
+        assertEquals("ano", dictionaryShardKey("año", split))
+        assertEquals("ano", dictionaryShardKey("an\u0303o", split))
+        assertEquals("nu", dictionaryShardKey("ñu", split))
+        assertEquals("pin", dictionaryShardKey("pingüino", split))
+        assertEquals(listOf("el ano", "ano"), dictionaryLookupCandidates("¿«el año»?", lang))
+
+        val fs = FileSystem.SYSTEM
+        val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-spanish-${Random.nextLong()}"
+        val http = HttpClient(MockEngine { request ->
+            respond(when (request.url.encodedPath.substringAfterLast("/es/v2/")) {
+                "index.json" -> """{"lang":"es","format":2,"version":1,"shards":["ni"]}"""
+                "ni.json" -> """{"entries":[[1,"niño","noun",5,"","m"],[2,"nino","noun",1,"","m"]]}"""
+                else -> error("Unexpected request: ${request.url}")
+            })
+        })
+        try {
+            val dictionary = OwnDictionary(http, root, fs, readAsset = { error("No Spanish assets") })
+            assertEquals(listOf("nino", "niño"), dictionary.search("nino", lang).map { it.word })
+            assertEquals(listOf("niño"), dictionary.search("nin\u0303o", lang).map { it.word })
+            assertEquals(listOf("niño"), dictionary.completeHeadwords("¿niñ?", lang))
+            assertEquals(listOf("nino"), dictionary.lookup("nino", lang).entries.map { it.word })
+            assertEquals(listOf("niño"), dictionary.lookup("¿el niño?", lang).entries.map { it.word })
+            dictionary.downloadAll(lang) { _, _ -> }
+            assertTrue(lang.isOfflineReady(dictionary.status(lang), null))
+            assertFalse(Languages.FRENCH.isOfflineReady(dictionary.status(lang), null))
+            assertTrue(fs.exists(root / "es" / "v2" / "ni.json"))
+            assertFalse(dictionary.status(Languages.FRENCH).complete)
+            fs.createDirectories(root / "fr" / "v2")
+            fs.write(root / "fr" / "v2" / "ni.json") { writeUtf8("French cache") }
+            dictionary.delete(lang)
+            assertFalse(dictionary.status(lang).complete)
+            assertTrue(fs.exists(root / "fr" / "v2" / "ni.json"))
+        } finally {
+            http.close()
+            fs.deleteRecursively(root, mustExist = false)
+        }
+    }
+
+    @Test fun spanishPackSupportsPersianSearchAndInflectionLookup() = runTest {
+        val lang = Languages.SPANISH
+        val pack = java.io.File("../../es/v2")
+        val fs = FileSystem.SYSTEM
+        val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-spanish-pack-${Random.nextLong()}"
+        val http = HttpClient(MockEngine { request ->
+            val path = request.url.encodedPath
+            assertTrue(path.contains("/es/v2/"), path)
+            respond(pack.resolve(path.substringAfterLast('/')).readText())
+        })
+        try {
+            val dictionary = OwnDictionary(http, root, fs, readAsset = { error("No Spanish assets") })
+            val hits = dictionary.searchPersian("آب", lang)
+            assertTrue(hits.any { it.headword.word == "agua" && it.displayWord == "el agua" })
+            assertTrue(dictionary.search("¿fue?", lang).any { it.word == "ser" })
+            val fue = dictionary.lookup("¿fue?", lang)
+            assertTrue(fue.via.any { it.lemma == "ser" && it.labels.any { label -> "preterite" in label } })
+            assertTrue(fue.entries.any { it.word == "ser" && it.forms["preterite"]?.getOrNull(2) == "fue" })
+            val selected = dictionary.lookup("¿fue?", lang, exactEntry = DictionaryHeadword("ser", "verb"))
+            assertEquals(listOf("ser"), selected.entries.map { it.word })
+            assertTrue(selected.via.isNotEmpty() && selected.via.all { it.lemma == "ser" })
+            val casas = dictionary.lookup("casas", lang)
+            assertTrue(casas.via.any { it.lemma == "casa" && "pl" in it.labels })
+            assertTrue(casas.entries.any { it.displayDictionaryHeadword(lang) == "la casa" })
+            val moto = dictionary.lookup("moto", lang).entries.first { it.word == "moto" }
+            assertEquals("mf", moto.gender)
+            assertEquals("el/la moto", moto.displayDictionaryHeadword(lang))
+        } finally {
+            http.close()
+            fs.deleteRecursively(root, mustExist = false)
+        }
+    }
+
+    @Test fun germanPackSupportsCasePreferenceInflectionsAndPersianSearch() = runTest {
+        val lang = Languages.GERMAN
+        val pack = java.io.File("../../de/v2")
+        val fs = FileSystem.SYSTEM
+        val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-german-pack-${Random.nextLong()}"
+        val http = HttpClient(MockEngine { request ->
+            val path = request.url.encodedPath
+            assertTrue(path.contains("/de/v2/"), path)
+            respond(pack.resolve(path.substringAfterLast('/')).readText())
+        })
+        try {
+            val dictionary = OwnDictionary(http, root, fs, readAsset = { error("No German assets") })
+            for ((query, expected) in mapOf(
+                "Essen" to "Essen", "essen" to "essen", "das Essen" to "Essen",
+                "wäre" to "sein", "Ware" to "Ware", "wa\u0308re" to "sein",
+            )) {
+                val lookup = dictionary.lookup(query, lang).entries
+                assertEquals(expected, lookup.first().word, query)
+                val search = dictionary.search(query, lang)
+                assertEquals(expected, search.first().word, query)
+                if (query.equals("Essen", ignoreCase = true)) {
+                    assertTrue(lookup.any { it.word != expected && it.word.equals(expected, ignoreCase = true) })
+                    assertTrue(search.any { it.word != expected && it.word.equals(expected, ignoreCase = true) })
+                }
+            }
+
+            for ((form, lemma) in mapOf("Ihnen" to "Sie", "ihnen" to "sie")) {
+                assertEquals(lemma, dictionary.lookup(form, lang).via.first().lemma)
+                assertEquals(form, dictionary.search(form, lang).first().word)
+            }
+
+            val haus = dictionary.lookup("Haus", lang).entries.first { it.pos == "noun" }
+            assertEquals("n", haus.gender)
+            assertEquals("das Haus", haus.displayDictionaryHeadword(lang))
+            assertEquals("der/das Haus", haus.copy(gender = "m/n").displayDictionaryHeadword(lang))
+            assertTrue(dictionary.search("Ha", lang).any { it.word == "Haus" })
+            assertTrue(dictionary.searchPersian("خانه", lang).any {
+                it.headword.word == "Haus" && it.displayWord == "das Haus"
+            })
+
+            val ging = dictionary.lookup("ging", lang)
+            assertTrue(ging.via.any { it.lemma == "gehen" && "ind.past" in it.labels })
+            val gehen = ging.entries.first { it.word == "gehen" }
+            assertEquals("ging", gehen.forms["preterite"]?.first())
+            assertEquals(listOf("sein"), gehen.forms["auxiliary"])
+            for (form in listOf("Häuser", "Haeuser")) {
+                val plural = dictionary.lookup(form, lang)
+                assertTrue(plural.via.any { it.lemma == "Haus" && "pl" in it.labels })
+                assertTrue(plural.entries.any { it.id == haus.id })
+            }
+            assertEquals("straße", normalizeDictionaryQuery("Straße"))
+            assertTrue(dictionary.lookup("Strasse", lang).via.any { it.lemma == "Straße" })
+        } finally {
+            http.close()
+            fs.deleteRecursively(root, mustExist = false)
+        }
+    }
+
+    @Test fun olderSiblingPackNeverReplacesANewerOne() = runTest {
+        val fs = FileSystem.SYSTEM
+        val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-peer-${Random.nextLong()}"
+        val own = """{"lang":"de","format":2,"version":2,"shards":["ha"]}"""
+        val http = HttpClient(MockEngine { error("No network expected") })
+        try {
+            fs.createDirectories(root / "de" / "v2")
+            fs.write(root / "de" / "v2" / "index.json") { writeUtf8(own) }
+            val dictionary = OwnDictionary(http, root, fs, readAsset = { error("No German assets") }, readPeer = { path ->
+                if (path.endsWith("index.json")) """{"lang":"de","format":2,"version":1,"shards":["ha"]}""" else "{}"
+            })
+            assertFalse(dictionary.adoptPeerPacks(Languages.GERMAN) { _, _ -> })
+            assertEquals(own, fs.read(root / "de" / "v2" / "index.json") { readUtf8() })
+        } finally {
+            http.close()
+            fs.deleteRecursively(root, mustExist = false)
+        }
+    }
+
     @Test fun persianSearchRanksAndDeduplicatesWhileKeepingTheMatchingMeaning() {
         val rows = decodeReverseDictionaryShard("""[
             ["کتابخوان",1,"lecteur","noun",2,"","کتاب‌خوان"],

@@ -23,6 +23,7 @@ internal data class ReverseDictionaryHit(
     val headword: DictionaryHeadword,
     val ipa: String,
     val meaning: String,
+    val displayWord: String = headword.word,
 )
 
 internal data class ReverseDictionaryRow(
