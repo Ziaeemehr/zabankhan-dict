@@ -94,8 +94,8 @@ class OwnDictionaryTest {
             assertTrue(casas.via.any { it.lemma == "casa" && "pl" in it.labels })
             assertTrue(casas.entries.any { it.displayDictionaryHeadword(lang) == "la casa" })
             val moto = dictionary.lookup("moto", lang).entries.first { it.word == "moto" }
-            assertEquals("mf", moto.gender)
-            assertEquals("el/la moto", moto.displayDictionaryHeadword(lang))
+            assertEquals("f", moto.gender)
+            assertEquals("la moto", moto.displayDictionaryHeadword(lang))
         } finally {
             http.close()
             fs.deleteRecursively(root, mustExist = false)

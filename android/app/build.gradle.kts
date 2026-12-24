@@ -60,3 +60,8 @@ dependencies {
     testImplementation("io.ktor:ktor-client-mock:3.2.3")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }
+
+// Tests read the real packs, so a changed pack must rerun them.
+tasks.withType<Test>().configureEach {
+    inputs.files(fileTree("../../es/v2"), fileTree("../../de/v2")).withPathSensitivity(PathSensitivity.RELATIVE)
+}
