@@ -1,17 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="own_compact_examples">مثال‌ها (%1$d)</string>
-    <string name="own_compact_expressions">عبارت‌ها (%1$d)</string>
-    <string name="own_compact_forms">صورت‌ها (%1$d)</string>
+    <string name="own_compact_examples">مثال‌های بیشتر</string>
+    <string name="own_compact_expressions">عبارت‌ها</string>
     <string name="own_dictionary_antonyms">متضادها</string>
-    <string name="own_dictionary_french_attribution">مشارکت‌کنندگان ویکی‌واژه از طریق Kaikki Wiktextract · مجوز CC BY-SA 4.0. پیوند مدخل به منبع اصلی می‌رود.</string>
+    <string name="native_definition_attribution">مشارکت‌کنندگان %1$s از طریق Kaikki Wiktextract · مجوز CC BY-SA 4.0. پیوند مدخل به منبع اصلی می‌رود.</string>
     <string name="own_dictionary_opposite">متضاد</string>
     <string name="own_dictionary_synonyms">مترادف‌ها</string>
     <string name="own_dictionary_word_family">خانوادهٔ واژگانی</string>
-    <string name="own_form_f">مونث</string>
+    <string name="own_form_f">مؤنث</string>
     <string name="own_form_m">مذکر</string>
-    <string name="own_listen">شنیدن</string>
-    <string name="own_no_entry">مدخلی پیدا نشد. واژه‌نامه‌های وب را امتحان کنید.</string>
+    <string name="own_no_entry">واژه‌ای پیدا نشد. املای آن را بررسی کنید.</string>
     <string name="own_search">جست‌وجو در واژه‌نامه</string>
     <string name="own_search_error">بارگذاری واژه‌نامه ناموفق بود. اتصال را بررسی و دوباره تلاش کنید.</string>
     <string name="own_search_hint">جست‌وجو به %1$s یا فارسی</string>
@@ -35,29 +33,20 @@
     <string name="app_name">zabankhan-dict</string>
     <string name="clear">پاک کردن</string>
     <string name="back">بازگشت</string>
-    <string name="offline">آفلاین</string>
-    <string name="offline_status">%1$d از %2$d بخش ذخیره شده (%3$s)</string>
-    <string name="offline_update">بررسی به‌روزرسانی دیکشنری</string>
-    <string name="offline_download">دانلود برای استفادهٔ آفلاین</string>
+    <string name="offline_update">به‌روزرسانی دیکشنری</string>
     <string name="offline_delete">حذف دانلودها</string>
     <string name="offline_failed">دانلود ناموفق بود. اتصال را بررسی و دوباره تلاش کنید.</string>
-    <string name="close">بستن</string>
     <string name="recent">واژه‌های اخیر</string>
     <string name="meanings_in">معنی‌ها</string>
     <string name="source_credit">داده‌های فرهنگ لغت از ویکی‌واژهٔ انگلیسی، از طریق kaikki.org، با مجوز CC BY-SA 4.0.</string>
-    <string name="offline_dictionary">واژه‌نامه</string>
-    <string name="offline_definitions">تعریف‌ها</string>
-    <string name="offline_not_ready">دانلود نشده</string>
-    <string name="offline_ready">آمادهٔ استفادهٔ آفلاین</string>
-    <string name="offline_progress">%1$s · %2$d از %3$d بخش</string>
+    <string name="offline_ready">روی گوشی</string>
     <string name="offline_delete_failed">حذف فایل‌های دانلودشده ناموفق بود.</string>
     <string name="cancel">لغو</string>
-    <string name="reverso_conjugation">صرف فعل در Reverso ↗</string>
+    <string name="reverso_conjugation">صرف کامل فعل در Reverso</string>
     <string name="reverso_open_failed">باز کردن Reverso ناموفق بود.</string>
-    <string name="frequency">بسامد %1$d/5</string>
     <string name="start_hint">واژه‌ای به %1$s جست‌وجو کنید تا معنی‌ها و صورت‌های مختلف آن را ببینید.</string>
-    <string name="french_definition_unavailable">تعریف فرانسوی این مدخل در دسترس نیست.</string>
-    <string name="appearance_title">تنظیمات ظاهر</string>
+    <string name="native_definition_unavailable">برای این واژه تعریف %1$s نداریم.</string>
+    <string name="appearance_title">تنظیمات</string>
     <string name="appearance_preview">پیش‌نمایش</string>
     <string name="appearance_text_size">اندازهٔ متن دیکشنری</string>
     <string name="appearance_percent">%1$d٪</string>
@@ -93,6 +82,8 @@
     <string name="own_form_cond">شرطی</string>
     <string name="own_form_imp">امری</string>
     <string name="own_form_pl">جمع</string>
+    <string name="own_fr_masculine_plural">جمع مذکر</string>
+    <string name="own_fr_feminine_plural">جمع مؤنث</string>
     <string name="own_form_pp">اسم مفعول</string>
     <string name="own_form_inf">مصدر</string>
     <string name="own_form_refl">انعکاسی</string>
@@ -105,9 +96,9 @@
     <string name="own_es_subjunctive_present">التزامی حال</string>
     <string name="own_form_comparative">صفت برتر</string>
     <string name="own_form_superlative">صفت برترین</string>
-    <string name="language_experimental">%1$s (آزمایشی)</string>
+    <string name="language_experimental">آزمایشی</string>
     <string name="source_credit_fr">فرانسوی. منابع: ویکی‌واژهٔ انگلیسی از طریق kaikki.org و Lexique 3.83 با مجوز CC BY-SA 4.0. خانواده‌های واژگانی برگرفته از Démonette-2 با مجوز CC BY-SA 4.0.</string>
-    <string name="source_credit_es">اسپانیایی. ویکی‌واژهٔ انگلیسی از طریق kaikki.org و داده‌های بسامد wordfreq، با مجوز CC BY-SA 4.0. معنی‌های فارسی با هوش مصنوعی تولید شده‌اند.</string>
+    <string name="source_credit_es">اسپانیایی. ویکی‌واژهٔ انگلیسی از طریق kaikki.org، ویکی‌واژهٔ اسپانیایی و داده‌های بسامد wordfreq، با مجوز CC BY-SA 4.0. معنی‌های فارسی با هوش مصنوعی تولید شده‌اند.</string>
     <string name="own_es_subjunctive_future">آیندهٔ التزامی</string>
     <string name="own_es_clitic">واژه‌بست</string>
     <string name="own_es_apocopic">صورت کوتاه‌شده</string>
@@ -139,9 +130,100 @@
     <string name="own_de_inseparable">فعل جدانشدنی</string>
     <string name="own_de_zu_infinitive">مصدر با zu</string>
     <string name="own_de_alternative">شکل دیگر</string>
-    <string name="source_credit_de">آلمانی. ویکی‌واژهٔ انگلیسی از طریق kaikki.org و بسامد واژه‌ها از wordfreq (CC BY-SA 4.0). معنی‌های فارسی با هوش مصنوعی تولید شده‌اند.</string>
+    <string name="source_credit_de">آلمانی. ویکی‌واژهٔ انگلیسی از طریق kaikki.org، ویکی‌واژهٔ آلمانی و بسامد واژه‌ها از wordfreq (CC BY-SA 4.0). معنی‌های فارسی با هوش مصنوعی تولید شده‌اند.</string>
     <string name="own_form_ind">اخباری</string>
     <string name="own_form_subj">التزامی</string>
     <string name="own_form_ppr">اسم فاعل</string>
     <string name="own_form_sg">مفرد</string>
+
+    <string name="dictionary_language">زبان دیکشنری</string>
+    <string name="change_dictionary_language">تغییر زبان دیکشنری</string>
+    <string name="dictionary_pair">%1$s به %2$s</string>
+    <string name="language_french">فرانسوی</string>
+    <string name="language_spanish">اسپانیایی</string>
+    <string name="language_german">آلمانی</string>
+    <string name="language_persian">فارسی</string>
+    <string name="language_english">انگلیسی</string>
+    <string name="language_entries">حدود %1$s هزار واژه</string>
+    <string name="meaning_language">معنی‌ها به</string>
+    <string name="offline_size">%1$s مگابایت</string>
+    <string name="offline_definitions_missing">تعریف‌های %1$s هنوز روی گوشی نیست.</string>
+    <string name="offline_internet_only">%1$s فقط با اینترنت کار می‌کند.</string>
+    <string name="offline_download_size">دانلود %1$s</string>
+    <string name="offline_confirm_delete">بسته‌های دانلودشدهٔ %1$s حذف شوند؟</string>
+    <string name="offline_queued">در صف</string>
+    <string name="retry">تلاش دوباره</string>
+    <string name="search">جست‌وجو</string>
+    <string name="clear_search">پاک کردن جست‌وجو</string>
+    <string name="listen_word">شنیدن تلفظ</string>
+    <string name="listen_example">شنیدن مثال</string>
+    <string name="entry_conjugation">صرف فعل</string>
+    <string name="section_expanded">باز</string>
+    <string name="section_collapsed">بسته</string>
+    <string name="frequency_very_common">بسیار پرکاربرد</string>
+    <string name="frequency_common">پرکاربرد</string>
+    <string name="frequency_regular">متداول</string>
+    <string name="frequency_uncommon">کم‌کاربرد</string>
+    <string name="frequency_rare">نادر</string>
+    <string name="sense_tag_separator">"، "</string>
+    <string name="wiktionary_fr">Wiktionnaire</string>
+    <string name="wiktionary_es">Wikcionario</string>
+    <string name="wiktionary_de">Wiktionary</string>
+    <string name="wiktionary_link">%1$s ↗</string>
+    <string-array name="sense_tag_names">
+        <item>masculine|مذکر</item>
+        <item>feminine|مؤنث</item>
+        <item>neuter|خنثی</item>
+        <item>idiomatic|اصطلاحی</item>
+        <item>transitive|گذرا</item>
+        <item>intransitive|ناگذر</item>
+        <item>informal|محاوره‌ای</item>
+        <item>reflexive|انعکاسی</item>
+        <item>pronominal|ضمیری</item>
+        <item>uncountable|ناشمردنی</item>
+        <item>countable|شمردنی</item>
+        <item>vulgar|رکیک</item>
+        <item>slang|عامیانه</item>
+        <item>figurative|مجازی</item>
+        <item>derogatory|تحقیرآمیز</item>
+        <item>formal|رسمی</item>
+        <item>dated|قدیمی</item>
+        <item>rare|کم‌کاربرد</item>
+        <item>plural-only|فقط جمع</item>
+        <item>impersonal|غیرشخصی</item>
+        <item>auxiliary|کمکی</item>
+        <item>regional|منطقه‌ای</item>
+        <item>Spain|اسپانیا</item>
+        <item>Mexico|مکزیک</item>
+        <item>Latin America|آمریکای لاتین</item>
+        <item>Chile|شیلی</item>
+        <item>El Salvador|السالوادور</item>
+        <item>Rioplatense|ریو د لا پلاتا</item>
+        <item>Argentina|آرژانتین</item>
+        <item>Bolivia|بولیوی</item>
+        <item>Colombia|کلمبیا</item>
+        <item>Peru|پرو</item>
+        <item>Honduras|هندوراس</item>
+        <item>Venezuela|ونزوئلا</item>
+        <item>Nicaragua|نیکاراگوئه</item>
+        <item>Cuba|کوبا</item>
+        <item>Guatemala|گواتمالا</item>
+        <item>Dominican Republic|جمهوری دومینیکن</item>
+        <item>Costa Rica|کاستاریکا</item>
+        <item>Ecuador|اکوادور</item>
+        <item>Canary Islands|جزایر قناری</item>
+        <item>Puerto Rico|پورتوریکو</item>
+        <item>Paraguay|پاراگوئه</item>
+        <item>Philippines|فیلیپین</item>
+        <item>Panama|پاناما</item>
+        <item>Central America|آمریکای مرکزی</item>
+        <item>South America|آمریکای جنوبی</item>
+        <item>Uruguay|اروگوئه</item>
+        <item>Andalusia|اندلس</item>
+        <item>Caribbean|کارائیب</item>
+        <item>United States|ایالات متحده</item>
+        <item>Quebec|کبک</item>
+        <item>Belgium|بلژیک</item>
+        <item>Switzerland|سوئیس</item>
+    </string-array>
 </resources>

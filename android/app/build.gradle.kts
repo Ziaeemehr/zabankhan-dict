@@ -63,5 +63,5 @@ dependencies {
 
 // Tests read the real packs, so a changed pack must rerun them.
 tasks.withType<Test>().configureEach {
-    inputs.files(fileTree("../../es/v2"), fileTree("../../de/v2")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree("../../es"), fileTree("../../de")).withPathSensitivity(PathSensitivity.RELATIVE)
 }

@@ -6,6 +6,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 
@@ -41,6 +43,23 @@ private val spanishOtherFormResources = mapOf(
     "vos" to R.string.own_es_vos,
     "alt" to R.string.own_es_alternative,
     "alternative" to R.string.own_es_alternative,
+)
+
+private val frenchFormResources = mapOf(
+    "plural" to R.string.own_form_pl,
+    "masculine" to R.string.own_form_m,
+    "masculine_plural" to R.string.own_fr_masculine_plural,
+    "feminine" to R.string.own_form_f,
+    "feminine_plural" to R.string.own_fr_feminine_plural,
+    "infinitive" to R.string.own_form_inf,
+    "present_participle" to R.string.own_form_ppr,
+    "past_participle" to R.string.own_form_pp,
+    "present" to R.string.own_form_pres,
+    "imperfect" to R.string.own_form_impf,
+    "future" to R.string.own_form_fut,
+    "conditional" to R.string.own_form_cond,
+    "subjunctive" to R.string.own_form_subj,
+    "auxiliary" to R.string.own_de_auxiliary,
 )
 
 private val germanTenseResources = linkedMapOf(
@@ -115,6 +134,28 @@ internal fun dictionaryFormCodeNames(lang: LanguageSpec): Map<String, String> {
     ) else names
 }
 
+/** Label in the interface language, then the forms, both starting from the interface's own side. */
+@Composable
+private fun FormRow(label: String, forms: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, Modifier.alignByBaseline(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Text(forms, Modifier.weight(1f, fill = false).alignByBaseline(), style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr))
+    }
+}
+
+/** Forms of a language whose pack lists them without pronouns (French). */
+@Composable
+internal fun PlainForms(entry: Entry) {
+    SelectionContainer {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            entry.forms.forEach { (code, values) ->
+                val label = frenchFormResources[code]?.let { stringResource(it) } ?: formLabelText(code)
+                FormRow(label, values.filter(String::isNotBlank).joinToString(", "))
+            }
+        }
+    }
+}
+
 @Composable
 internal fun DictionaryForms(entry: Entry, lang: LanguageSpec) {
     val german = lang.code == Languages.GERMAN.code
@@ -133,7 +174,11 @@ internal fun DictionaryForms(entry: Entry, lang: LanguageSpec) {
         var tense by remember(entry.id, tenses) { mutableStateOf(tenses.first()) }
         var expanded by remember(entry.id) { mutableStateOf(false) }
         Box {
-            TextButton(onClick = { expanded = true }) { Text("${tenseName(tense)} ▾") }
+            TextButton(onClick = { expanded = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(tenseName(tense), Modifier.weight(1f, fill = false))
+                Spacer(Modifier.width(6.dp))
+                Chevron()
+            }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 tenses.forEach { code ->
                     DropdownMenuItem(text = { Text(tenseName(code)) }, onClick = {
@@ -143,13 +188,15 @@ internal fun DictionaryForms(entry: Entry, lang: LanguageSpec) {
                 }
             }
         }
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
-            SelectionContainer {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    lang.dictionaryPronouns.zip(entry.forms.getValue(tense)).forEach { (pronoun, form) ->
-                        if (form.isNotBlank()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(pronoun, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = formStyle)
-                            Text(form, Modifier.weight(1f), style = formStyle)
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+                SelectionContainer {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        lang.dictionaryPronouns.zip(entry.forms.getValue(tense)).forEach { (pronoun, form) ->
+                            if (form.isNotBlank()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(pronoun, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = formStyle)
+                                Text(form, Modifier.weight(1f), style = formStyle)
+                            }
                         }
                     }
                 }
@@ -169,10 +216,7 @@ internal fun DictionaryForms(entry: Entry, lang: LanguageSpec) {
                         if (article == null || value.substringBefore(' ').lowercase() in lang.dictionaryLeadingArticles) value
                         else "$article $value"
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(names[code] ?: code, style = MaterialTheme.typography.bodySmall)
-                        Text(text, Modifier.weight(1f), style = formStyle)
-                    }
+                    FormRow(names[code] ?: code, text)
                 }
             }
         }

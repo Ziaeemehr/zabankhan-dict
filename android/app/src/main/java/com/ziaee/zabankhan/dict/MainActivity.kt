@@ -15,7 +15,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,7 +66,7 @@ private val dictionaryFont = FontFamily(
     Font(R.font.vazirmatn_semibold, FontWeight.SemiBold),
 )
 private val dictionaryTypography = Typography().let { base ->
-    // Screens are laid out LTR; direction follows each text so Persian sentences with numbers stay in order.
+    // Chrome follows the UI locale. Text can set its own direction for dictionary content.
     fun TextStyle.persian() = copy(fontFamily = dictionaryFont, textDirection = TextDirection.Content)
     base.copy(
         headlineMedium = base.headlineMedium.persian(),
@@ -89,10 +91,21 @@ class MainActivity : ComponentActivity() {
         speech = DictionarySpeech(this)
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val initial = intent.sharedText()
+        val savedTarget = prefs.getString("target", null)
+        val initialTarget = MeaningTarget.fromPreference(savedTarget)
+        if (savedTarget != null && savedTarget != initialTarget.storedValue) {
+            prefs.edit().putString("target", initialTarget.storedValue).apply()
+        }
         setContent {
+            var target by remember { mutableStateOf(initialTarget) }
             var lang by remember { mutableStateOf(Languages.byCode(prefs.getString("language", null))) }
             var initialQuery by rememberSaveable { mutableStateOf(initial) }
             var appearance by remember { mutableStateOf(Appearance.read(prefs)) }
+            val scope = rememberCoroutineScope()
+            val packs = remember { OfflinePacks(dictionary, scope) }
+            val sections = remember { EntrySections(prefs) }
+            LaunchedEffect(packs) { packs.loadStatuses() }
+            LaunchedEffect(lang) { packs.adopt(lang) }
             val systemDark = isSystemInDarkTheme()
             val dark = when (appearance.theme) {
                 AppearanceTheme.SYSTEM -> systemDark
@@ -110,6 +123,8 @@ class MainActivity : ComponentActivity() {
                 key(lang.code) {
                     DictionaryScreen(
                         dictionary = dictionary,
+                        packs = packs,
+                        sections = sections,
                         lang = lang,
                         onLanguageChange = {
                             speech.stop()
@@ -118,8 +133,11 @@ class MainActivity : ComponentActivity() {
                             lang = it
                         },
                         initialQuery = initialQuery,
-                        initialTarget = prefs.getString("target", Languages.PERSIAN.code) ?: Languages.PERSIAN.code,
-                        onTargetChange = { prefs.edit().putString("target", it).apply() },
+                        target = target.resolve(lang),
+                        onTargetChange = {
+                            target = MeaningTarget.fromPreference(it)
+                            prefs.edit().putString("target", target.storedValue).apply()
+                        },
                         speak = { speech.speak(it, lang) },
                         appearance = appearance,
                         onAppearanceChange = {

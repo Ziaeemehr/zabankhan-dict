@@ -569,15 +569,16 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
     private suspend fun packEntries(lang: LanguageSpec, pack: String?, words: List<String>): List<MonolingualEntry> {
         if (pack == null || words.isEmpty()) return emptyList()
         val available = packIndex(lang, pack)?.toSet() ?: return emptyList()
-        val candidates = words.flatMap { word ->
-            listOf(normalizeDictionaryQuery(word))
-        }.toSet()
-        val keys = candidates.map(::dictionaryShardKey).distinct().filter { it in available }
+        val candidates = words.groupBy(::normalizeDictionaryQuery)
+            .mapValues { (_, spellings) -> spellings.map { dictionaryMatchKey(it, lang) }.toSet() }
+        val keys = candidates.keys.map(::dictionaryShardKey).distinct().filter { it in available }
         val entries = keys.flatMap { key ->
             val raw = try { packShard(lang, pack, key) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null } ?: return@flatMap emptyList()
             runCatching { decodeMonolingualShard(json.parseToJsonElement(raw)) }.getOrDefault(emptyList())
         }
-        return entries.filter { normalizeDictionaryQuery(it.word) in candidates }
+        return entries.filter { entry ->
+            candidates[normalizeDictionaryQuery(entry.word)]?.contains(dictionaryMatchKey(entry.word, lang)) == true
+        }
     }
 
     private suspend fun monolingualEntries(lang: LanguageSpec, words: List<String>): List<MonolingualEntry> =
@@ -609,7 +610,6 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
             val splitParents = index.split.keys
             val spellings = dictionarySpellings(word, lang)
             val preferCase = lang.code == Languages.GERMAN.code
-            val candidates = spellings.map(::normalizeDictionaryQuery).distinct()
             val exact = mutableListOf<Entry>()
             val redirects = mutableListOf<DictionaryRedirect>()
             val allRedirects = mutableListOf<DictionaryRedirect>()
@@ -634,7 +634,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
             // Same headword, several POS: the more frequent POS leads (pendant: preposition before noun), then the richer entry.
             val direct = exact.distinctBy { it.id }.sortedWith(headwordSpellingOrder(spellings, preferCase)
                 .thenByDescending { it.freq }.thenByDescending { it.senses.size })
-            val queriedDefinitions = monolingualEntries(lang, candidates)
+            val queriedDefinitions = monolingualEntries(lang, spellings)
             val supplemental = queriedDefinitions.excludeOtherSpellings(allRedirects, redirects).missingHeadwords(direct + resolved)
             val bases = (direct + supplemental + resolved).distinctBy { it.id }
                 .let { if (preferCase) it.typedSpellingsFirst(spellings, redirects) else it }
@@ -795,8 +795,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
                     }
                 }
             }
-            val candidates = spellings.map(::normalizeDictionaryQuery).distinct()
-            val supplemental = monolingualEntries(lang, candidates).excludeOtherSpellings(allRedirects, chosenRedirects)
+            val supplemental = monolingualEntries(lang, spellings).excludeOtherSpellings(allRedirects, chosenRedirects)
                 .missingHeadwords(exact + exactRedirects + prefixMatches)
             val direct = exact.sortedWith(headwordSpellingOrder(spellings, preferCase).thenBy { it.rank })
             val redirected = if (preferCase) exactRedirects else exactRedirects.sortedBy { it.rank }
@@ -923,14 +922,23 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
     }
 
 
+    /** Build number of the pack on the website, or null when offline. */
+    private suspend fun publishedBuild(dir: String): Long? = try {
+        val response = http.get("https://ziaeemehr.github.io/zabankhan-dict/$dir/index.json")
+        if (response.status.value !in 200..299) null
+        else (json.parseToJsonElement(response.bodyAsText()).jsonObject["version"] as? JsonPrimitive)?.longOrNull
+    } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null }
+
     /**
-     * Copies packs the Zabankhan app already downloaded, without touching the network. Copies shard by shard so
+     * Copies packs the Zabankhan app already downloaded, unless the website has a newer build. Copies shard by shard so
      * memory stays small; a shard Zabankhan lacks is left for the normal download. Returns true if anything was copied.
      */
-    suspend fun adoptPeerPacks(lang: LanguageSpec, onProgress: (done: Int, total: Int) -> Unit): Boolean =
+    suspend fun adoptPeerPacks(
+        lang: LanguageSpec, includeBilingual: Boolean = true, onProgress: (done: Int, total: Int) -> Unit,
+    ): Boolean =
         withContext(Dispatchers.IO) { mutex.withLock {
             val bilingual = "${lang.code}/v2"
-            val dirs = listOf(bilingual) + listOfNotNull(lang.monolingualPackId, lang.learnerPackId).map { "$it/v1" }
+            val dirs = listOfNotNull(bilingual.takeIf { includeBilingual }) + listOfNotNull(lang.monolingualPackId, lang.learnerPackId).map { "$it/v1" }
             val plans = dirs.mapNotNull { dir ->
                 val raw = readPeer("$dir/index.json") ?: return@mapNotNull null
                 val keys = runCatching {
@@ -945,6 +953,9 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
                 val ownBuild = (own as? JsonPrimitive)?.longOrNull
                 val peerBuild = (version as? JsonPrimitive)?.longOrNull
                 if (ownBuild != null && peerBuild != null && ownBuild > peerBuild) return@mapNotNull null
+                // Nor may an outdated sibling pack count as complete here: it would never be refreshed.
+                val published = publishedBuild(dir)
+                if (own != version && published != null && peerBuild != null && published > peerBuild) return@mapNotNull null
                 val missing = if (own == version) keys.filterNot { fs.exists(base / "$it.json") } else keys
                 if (missing.isEmpty()) null else Triple(dir, raw, missing).also {
                     if (own != version) fs.deleteRecursively(base, mustExist = false)

@@ -11,6 +11,8 @@ data class LanguageSpec(
     val hasBundledDictionaryLinks: Boolean = false,
     val monolingualSourceUrlTemplate: String? = null,
     val experimental: Boolean = false,
+    val approximateEntriesThousands: Int = 0,
+    val approximatePackMegabytes: Int = 0,
     val onlineVoice: String = "",
     val conjugationUrlTemplate: String? = null,
     val dictionaryIgnoredPunctuation: String = "",
@@ -28,6 +30,7 @@ data class LanguageSpec(
 object Languages {
     val FRENCH = LanguageSpec(
         code = "fr", ttsLocale = "fr-FR",
+        approximateEntriesThousands = 88, approximatePackMegabytes = 185,
         onlineVoice = "fr-FR-DeniseNeural",
         conjugationUrlTemplate = "https://conjugator.reverso.net/conjugation-french-verb-{word}.html",
         ownDictionaryAvailable = true,
@@ -39,8 +42,11 @@ object Languages {
     )
     val SPANISH = LanguageSpec(
         code = "es", ttsLocale = "es-ES",
+        approximateEntriesThousands = 17, approximatePackMegabytes = 23,
         ownDictionaryAvailable = true,
         experimental = true,
+        monolingualPackId = "es/monolingual",
+        monolingualSourceUrlTemplate = "https://es.wiktionary.org/wiki/{word}",
         onlineVoice = "es-ES-ElviraNeural",
         conjugationUrlTemplate = "https://conjugator.reverso.net/conjugation-spanish-verb-{word}.html",
         dictionaryLeadingArticles = setOf("el", "la", "los", "las", "un", "una", "unos", "unas", "lo"),
@@ -57,8 +63,11 @@ object Languages {
     )
     val GERMAN = LanguageSpec(
         code = "de", ttsLocale = "de-DE",
+        approximateEntriesThousands = 13, approximatePackMegabytes = 30,
         ownDictionaryAvailable = true,
         experimental = true,
+        monolingualPackId = "de/monolingual",
+        monolingualSourceUrlTemplate = "https://de.wiktionary.org/wiki/{word}",
         onlineVoice = "de-DE-KatjaNeural",
         conjugationUrlTemplate = "https://conjugator.reverso.net/conjugation-german-verb-{word}.html",
         dictionaryLeadingArticles = setOf(

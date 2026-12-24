@@ -54,8 +54,8 @@ class OwnDictionaryTest {
             assertEquals(listOf("nino"), dictionary.lookup("nino", lang).entries.map { it.word })
             assertEquals(listOf("niño"), dictionary.lookup("¿el niño?", lang).entries.map { it.word })
             dictionary.downloadAll(lang) { _, _ -> }
-            assertTrue(lang.isOfflineReady(dictionary.status(lang), null))
-            assertFalse(Languages.FRENCH.isOfflineReady(dictionary.status(lang), null))
+            assertTrue(dictionary.status(lang).complete)
+            assertFalse(lang.isOfflineReady(dictionary.status(lang), null))
             assertTrue(fs.exists(root / "es" / "v2" / "ni.json"))
             assertFalse(dictionary.status(Languages.FRENCH).complete)
             fs.createDirectories(root / "fr" / "v2")
@@ -69,15 +69,60 @@ class OwnDictionaryTest {
         }
     }
 
+    @Test fun spanishDefinitionsKeepEnyeSeparateAndDownloadIndependently() = runTest {
+        val lang = Languages.SPANISH
+        val fs = FileSystem.SYSTEM
+        val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-spanish-definitions-${Random.nextLong()}"
+        var definitionsAvailable = false
+        val http = HttpClient(MockEngine { request ->
+            when (request.url.encodedPath.substringAfter("/es/")) {
+                "v2/index.json" -> respond("""{"lang":"es","format":2,"version":1,"shards":["an"]}""")
+                "v2/an.json" -> respond("""{"entries":[[1,"año","noun",5],[2,"ano","noun",1]]}""")
+                "monolingual/v1/index.json" -> if (definitionsAvailable) {
+                    respond("""{"lang":"es","format":1,"version":1,"shards":["an"]}""")
+                } else respond("offline", HttpStatusCode.ServiceUnavailable)
+                "monolingual/v1/an.json" -> respond("""
+                    {"entries":[
+                        {"word":"año","pos":"noun","senses":[{"definition":"Período de doce meses.","tags":["masculine"]}]},
+                        {"word":"ano","pos":"noun","senses":[{"definition":"Orificio del recto."}]}
+                    ]}
+                """.trimIndent())
+                else -> error("Unexpected request: ${request.url}")
+            }
+        })
+        try {
+            val dictionary = OwnDictionary(http, root, fs, readAsset = { error("No Spanish assets") })
+            dictionary.downloadAll(lang) { _, _ -> }
+            assertFails { dictionary.downloadAllMonolingual(lang) { _, _ -> } }
+            assertTrue(dictionary.status(lang).complete)
+            assertFalse(dictionary.monolingualStatus(lang).complete)
+
+            definitionsAvailable = true
+            dictionary.downloadAllMonolingual(lang) { _, _ -> }
+            assertTrue(lang.isOfflineReady(dictionary.status(lang), dictionary.monolingualStatus(lang)))
+            val year = dictionary.lookup("el an\u0303o", lang).entries.single()
+            assertEquals("año", year.word)
+            assertEquals(MonolingualSense("Período de doce meses.", listOf("masculine")),
+                year.monolingualDefinitions.single())
+            val other = dictionary.lookup("ano", lang).entries.single()
+            assertEquals("Orificio del recto.", other.monolingualDefinitions.single().definition)
+            assertEquals("Período de doce meses.",
+                dictionary.search("año", lang, target = lang.code).single().shortMeaning(lang.code, lang))
+        } finally {
+            http.close()
+            fs.deleteRecursively(root, mustExist = false)
+        }
+    }
+
     @Test fun spanishPackSupportsPersianSearchAndInflectionLookup() = runTest {
         val lang = Languages.SPANISH
-        val pack = java.io.File("../../es/v2")
+        val repository = java.io.File("../..")
         val fs = FileSystem.SYSTEM
         val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-spanish-pack-${Random.nextLong()}"
         val http = HttpClient(MockEngine { request ->
             val path = request.url.encodedPath
-            assertTrue(path.contains("/es/v2/"), path)
-            respond(pack.resolve(path.substringAfterLast('/')).readText())
+            assertTrue(path.contains("/es/"), path)
+            respond(repository.resolve(path.substringAfter("/zabankhan-dict/")).readText())
         })
         try {
             val dictionary = OwnDictionary(http, root, fs, readAsset = { error("No Spanish assets") })
@@ -96,6 +141,7 @@ class OwnDictionaryTest {
             val moto = dictionary.lookup("moto", lang).entries.first { it.word == "moto" }
             assertEquals("f", moto.gender)
             assertEquals("la moto", moto.displayDictionaryHeadword(lang))
+            assertTrue(dictionary.lookup("año", lang).entries.first().monolingualDefinitions.first().definition.startsWith("Intervalo de tiempo"))
         } finally {
             http.close()
             fs.deleteRecursively(root, mustExist = false)
@@ -104,13 +150,13 @@ class OwnDictionaryTest {
 
     @Test fun germanPackSupportsCasePreferenceInflectionsAndPersianSearch() = runTest {
         val lang = Languages.GERMAN
-        val pack = java.io.File("../../de/v2")
+        val repository = java.io.File("../..")
         val fs = FileSystem.SYSTEM
         val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-german-pack-${Random.nextLong()}"
         val http = HttpClient(MockEngine { request ->
             val path = request.url.encodedPath
-            assertTrue(path.contains("/de/v2/"), path)
-            respond(pack.resolve(path.substringAfterLast('/')).readText())
+            assertTrue(path.contains("/de/"), path)
+            respond(repository.resolve(path.substringAfter("/zabankhan-dict/")).readText())
         })
         try {
             val dictionary = OwnDictionary(http, root, fs, readAsset = { error("No German assets") })
@@ -154,6 +200,7 @@ class OwnDictionaryTest {
             }
             assertEquals("straße", normalizeDictionaryQuery("Straße"))
             assertTrue(dictionary.lookup("Strasse", lang).via.any { it.lemma == "Straße" })
+            assertTrue(dictionary.lookup("Haus", lang).entries.first().monolingualDefinitions.first().definition.contains("Gebäude"))
         } finally {
             http.close()
             fs.deleteRecursively(root, mustExist = false)
@@ -176,6 +223,30 @@ class OwnDictionaryTest {
         } finally {
             http.close()
             fs.deleteRecursively(root, mustExist = false)
+        }
+    }
+
+    @Test fun siblingPackOlderThanTheWebsiteIsNotAdopted() = runTest {
+        val fs = FileSystem.SYSTEM
+        for ((published, adopted) in listOf(2 to false, 1 to true, null to true)) {
+            val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-stale-peer-${Random.nextLong()}"
+            val http = HttpClient(MockEngine {
+                if (published == null) respond("offline", HttpStatusCode.ServiceUnavailable)
+                else respond("""{"lang":"de","format":2,"version":$published,"shards":["ha"]}""")
+            })
+            try {
+                val dictionary = OwnDictionary(http, root, fs, readAsset = { error("No German assets") }, readPeer = { path ->
+                    when (path) {
+                        "de/v2/index.json" -> """{"lang":"de","format":2,"version":1,"shards":["ha"]}"""
+                        "de/v2/ha.json" -> """{"entries":[]}"""
+                        else -> null
+                    }
+                })
+                assertEquals(adopted, dictionary.adoptPeerPacks(Languages.GERMAN) { _, _ -> }, "published $published")
+            } finally {
+                http.close()
+                fs.deleteRecursively(root, mustExist = false)
+            }
         }
     }
 
