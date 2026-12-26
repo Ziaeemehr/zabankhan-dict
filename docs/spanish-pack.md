@@ -34,7 +34,9 @@ has an empty `reverse.fa` list.
   CC BY-SA 4.0. For the entry history, look up the Spanish headword on English
   Wiktionary. [Kaikki Spanish dictionary](https://kaikki.org/dictionary/Spanish/) · [English Wiktionary](https://en.wiktionary.org/)
 - Frequency data is from wordfreq under CC BY-SA 4.0. [wordfreq](https://github.com/rspeer/wordfreq)
-- Persian meanings are AI generated.
+- Persian meanings and example translations are AI generated.
+- Some example sentences are from [Tatoeba](https://tatoeba.org/) under
+  [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/). `es/v2/tatoeba_credits.tsv` lists the authors.
 
 The pack is shared under CC BY-SA 4.0. Its `index.json` carries the source
 and credit text. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
