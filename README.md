@@ -22,11 +22,9 @@ credits in `de/v2/index.json`. [German pack credits](docs/german-pack.md#credits
 The Spanish v2 pack has the same sources, licences and credits, in
 `es/v2/index.json`. [Spanish pack credits](docs/spanish-pack.md#credits)
 
-The Italian v2 pack has the same sources, licences and credits, in
-`it/v2/index.json`. [Italian pack credits](docs/italian-pack.md#credits)
-
-The Russian v2 pack has the same sources, licences and credits, in
-`ru/v2/index.json`. [Russian pack credits](docs/russian-pack.md#credits)
+The Italian and Russian packs live in
+[zabankhan-langs](https://github.com/Ziaeemehr/zabankhan-langs) with the rest of
+those languages' content. The build and validation tools here still serve them.
 
 The native-language definitions in `es/monolingual/v1` and `de/monolingual/v1`
 come from the Spanish and German Wiktionary via kaikki.org, CC BY-SA 4.0. They
