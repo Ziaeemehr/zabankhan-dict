@@ -10,7 +10,7 @@ import build
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pack", type=Path, nargs="?", help="pack directory (defaults to LANG/v2)")
-    parser.add_argument("--lang", choices=("en", "de", "es"))
+    parser.add_argument("--lang", choices=("en", "de", "es", "it"))
     args = parser.parse_args(argv)
     out = args.pack if args.pack is not None else Path(args.lang or "en") / "v2"
     index_path = out / "index.json"

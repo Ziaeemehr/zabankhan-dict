@@ -20,7 +20,7 @@ def key(word):
 
 def main():
     src, lang = sys.argv[1], sys.argv[2]
-    if lang in ("en", "de", "es"):
+    if lang in ("en", "de", "es", "it"):
         if not os.path.isdir(src):
             kind = "out/en/.../v2 or learner/v1" if lang == "en" else f"out/{lang}/v2"
             sys.exit(f"{lang}: SRC must be a content-tools shard directory ({kind})")

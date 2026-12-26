@@ -22,6 +22,9 @@ credits in `de/v2/index.json`. [German pack credits](docs/german-pack.md#credits
 The Spanish v2 pack has the same sources, licences and credits, in
 `es/v2/index.json`. [Spanish pack credits](docs/spanish-pack.md#credits)
 
+The Italian v2 pack has the same sources, licences and credits, in
+`it/v2/index.json`. [Italian pack credits](docs/italian-pack.md#credits)
+
 The native-language definitions in `es/monolingual/v1` and `de/monolingual/v1`
 come from the Spanish and German Wiktionary via kaikki.org, CC BY-SA 4.0. They
 cover headwords of the v2 packs.
