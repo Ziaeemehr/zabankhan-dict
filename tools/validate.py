@@ -133,9 +133,9 @@ def validate_pack(directory, lang='en', kind='v2'):
     want_format = 2 if kind == 'v2' else 1
     if index.get('lang') != lang: err(f"index lang {index.get('lang')!r} != {lang!r}")
     if index.get('format') != want_format: err(f"index format {index.get('format')!r} != {want_format}")
-    for k in ('version', 'entries', 'shards') + (('sources', 'credits') if lang in ('en', 'de', 'es', 'it') else ()):
+    for k in ('version', 'entries', 'shards') + (('sources', 'credits') if lang in ('en', 'de', 'es', 'it', 'ru') else ()):
         if not index.get(k) and index.get(k) != 0: err(f'index missing {k}')
-    if lang in ('en', 'de', 'es', 'it') and kind == 'v2' and 'persian' not in index: err('index missing persian')
+    if lang in ('en', 'de', 'es', 'it', 'ru') and kind == 'v2' and 'persian' not in index: err('index missing persian')
     split = index.get('split', {})
     listed = set(index.get('shards', []))
     on_disk = {p.stem for p in directory.glob('*.json') if p.name != 'index.json' and not p.stem.startswith('reverse-')}

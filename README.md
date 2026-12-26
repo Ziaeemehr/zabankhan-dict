@@ -25,6 +25,9 @@ The Spanish v2 pack has the same sources, licences and credits, in
 The Italian v2 pack has the same sources, licences and credits, in
 `it/v2/index.json`. [Italian pack credits](docs/italian-pack.md#credits)
 
+The Russian v2 pack has the same sources, licences and credits, in
+`ru/v2/index.json`. [Russian pack credits](docs/russian-pack.md#credits)
+
 The native-language definitions in `es/monolingual/v1` and `de/monolingual/v1`
 come from the Spanish and German Wiktionary via kaikki.org, CC BY-SA 4.0. They
 cover headwords of the v2 packs.

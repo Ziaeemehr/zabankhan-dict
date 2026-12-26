@@ -50,9 +50,15 @@ def normalize(word):
     return unicodedata.normalize('NFC', clean(word)).lower()
 
 
+# Russian: shard file names stay ASCII, one Latin letter per Cyrillic letter (as in the app).
+CYRILLIC = str.maketrans('абвгдежзийклмнопрстуфхцчшщъыьэюяё',
+                         'abvgdejziyklmnoprstufhcqww_y_euae')
+
+
 def shard_key(word, width=2):
     first = normalize(word).split()[0] if normalize(word) else ''
-    letters = ''.join(c for c in unicodedata.normalize('NFD', first) if not unicodedata.combining(c))
+    letters = unicodedata.normalize('NFC', first.replace('и\u0306', 'й')).translate(CYRILLIC)
+    letters = ''.join(c for c in unicodedata.normalize('NFD', letters) if not unicodedata.combining(c))
     return ''.join(c if 'a' <= c <= 'z' else '_' for c in letters[:width]).ljust(width, '_')
 
 
