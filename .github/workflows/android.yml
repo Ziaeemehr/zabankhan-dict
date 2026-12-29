@@ -12,6 +12,11 @@ on:
       - '.github/workflows/android.yml'
     tags: ['android-v*']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing release that needs its AAB and bin files, for example android-v1.2.0'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -41,18 +46,21 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/android-v')
+    if: startsWith(github.ref, 'refs/tags/android-v') || inputs.release_tag != ''
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: write
     env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Validate release version
         shell: bash
         run: |
@@ -61,7 +69,9 @@ jobs:
           code=$(sed -n 's/^APP_VERSION_CODE=//p' android/gradle.properties)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$code" =~ ^[1-9][0-9]*$ ]] && (( code <= 2100000000 ))
-          [[ "$GITHUB_REF_NAME" == "android-v$version" ]]
+          [[ "$RELEASE_TAG" == "android-v$version" ]]
+          # Files added to an existing release must come from the code that was released.
+          git diff --exit-code "refs/tags/$RELEASE_TAG" HEAD -- android/app/src
       - name: Restore signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -89,18 +99,52 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build signed APK
+      - name: Build signed APK and bundle
         working-directory: android
-        run: ./gradlew assembleRelease --console=plain
-      - name: Verify and package APK
+        run: ./gradlew assembleRelease bundleRelease --console=plain
+      - name: Verify and package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
           mkdir release-assets
-          cp android/app/build/outputs/apk/release/app-release.apk "release-assets/zabankhan-dict-${GITHUB_REF_NAME#android-v}.apk"
+          name="release-assets/zabankhan-dict-${RELEASE_TAG#android-v}"
+          # A published APK stays as it is.
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release download "$RELEASE_TAG" --pattern '*.apk' --dir release-assets
+          else
+            cp android/app/build/outputs/apk/release/app-release.apk "$name.apk"
+          fi
+          cp android/app/build/outputs/bundle/release/app-release.aab "$name.aab"
+      # Cafe Bazaar accepts an AAB only together with this file of signatures; the key stays here.
+      - name: Sign the bundle for Cafe Bazaar
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/bazaar"
+          mkdir -p "$work/bin" "$work/apks"
+          signer="$work/bundlesigner.jar"
+          name="release-assets/zabankhan-dict-${RELEASE_TAG#android-v}"
+          curl -fsSL --retry 3 -o "$signer" \
+            https://github.com/cafebazaar/bundle-signer/releases/download/v0.1.14/bundlesigner-0.1.14.jar
+          echo "aef2c387f678558e3a4baddab9730fbdca64ef28a0e2e0245491e1088b4968f5  $signer" | sha256sum -c -
+          java -jar "$signer" genbin --bundle "$name.aab" --bin "$work/bin" \
+            --v2-signing-enabled true --v3-signing-enabled false \
+            --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD
+          # The tool cuts the file name at the first dot of the version.
+          mv "$work"/bin/*.bin "$name.bin"
+          # Build the APKs as Bazaar does and check every signature.
+          java -jar "$signer" signbundle --bundle "$name.aab" --bin "$name.bin" --out "$work/apks"
+          test -f "$work/apks/universal.apk"
+          for apk in "$work"/apks/*.apk; do
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk" || { echo "::error::Bad signature: $apk"; exit 1; }
+          done
           cd release-assets
-          sha256sum ./*.apk > SHA256SUMS
+          sha256sum ./*.apk ./*.aab ./*.bin > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: android-release-mapping
@@ -113,10 +157,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release create "$GITHUB_REF_NAME" release-assets/* \
-            --verify-tag --latest \
-            --title "zabankhan-dict ${GITHUB_REF_NAME#android-v}" \
-            --notes-file android/RELEASE_NOTES.md
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release-assets/*.aab release-assets/*.bin release-assets/SHA256SUMS --clobber
+          else
+            gh release create "$RELEASE_TAG" release-assets/* \
+              --verify-tag --latest \
+              --title "zabankhan-dict ${RELEASE_TAG#android-v}" \
+              --notes-file android/RELEASE_NOTES.md
+          fi
       - name: Remove signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/dictionary-release.jks"
