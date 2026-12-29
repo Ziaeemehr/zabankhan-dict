@@ -39,7 +39,9 @@ internal class DictionarySpeech(private val context: Context) {
         }
     }
 
-    fun speak(text: String, lang: LanguageSpec) {
+    fun speak(written: String, lang: LanguageSpec) {
+        // Voices read plain Russian; the stress marks of the examples are only for the eye.
+        val text = if (lang.code == Languages.RUSSIAN.code) written.replace("\u0301", "") else written
         val previous = job
         stop()
         if (text.isBlank()) return

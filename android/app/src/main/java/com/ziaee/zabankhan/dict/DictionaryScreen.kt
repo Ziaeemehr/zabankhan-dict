@@ -336,7 +336,7 @@ private fun ResultRow(preview: SearchPreview, lang: LanguageSpec, dictionary: Ow
         if (preview.meaning.isNotBlank()) {
             MeaningText(preview.meaning, preview.target, Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodySmall, soft = true, summary = true)
-        } else if (preview.target == lang.code) {
+        } else if (lang.isNativeTarget(preview.target)) {
             Text(nativeDefinitionUnavailable(lang), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -367,7 +367,7 @@ private fun RecentWords(
                 }
             }
             items(recent, key = { it }) { word ->
-                val summaryTarget = if (target == lang.code) Languages.PERSIAN.code else target
+                val summaryTarget = if (lang.isNativeTarget(target)) Languages.PERSIAN.code else target
                 val entries by produceState(emptyList<Entry>(), word, lang) {
                     val details = dictionary.lookupOrEmpty(word, lang)
                     value = details.entries + details.idioms
@@ -396,6 +396,9 @@ internal fun sourceCredit(lang: LanguageSpec): String = stringResource(
         Languages.FRENCH.code -> R.string.source_credit_fr
         Languages.SPANISH.code -> R.string.source_credit_es
         Languages.GERMAN.code -> R.string.source_credit_de
+        Languages.ENGLISH.code -> R.string.source_credit_en
+        Languages.ITALIAN.code -> R.string.source_credit_it
+        Languages.RUSSIAN.code -> R.string.source_credit_ru
         else -> R.string.source_credit
     },
 )

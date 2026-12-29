@@ -225,5 +225,46 @@
         <item>Quebec|کبک</item>
         <item>Belgium|بلژیک</item>
         <item>Switzerland|سوئیس</item>
+        <item>american|آمریکایی</item>
+        <item>british|بریتانیایی</item>
     </string-array>
+    <string name="language_italian">ایتالیایی</string>
+    <string name="language_russian">روسی</string>
+    <string name="pos_phrasal_verb">فعل عبارتی</string>
+    <string name="pos_contraction">صورت ادغام‌شده</string>
+    <string name="own_form_past">گذشته</string>
+    <string name="own_form_3s">سوم‌شخص مفرد</string>
+    <string name="own_it_imperfect">گذشتهٔ استمراری</string>
+    <string name="own_it_past_historic">گذشتهٔ دور (passato remoto)</string>
+    <string name="own_it_present_perfect">ماضی نقلی (passato prossimo)</string>
+    <string name="own_it_subjunctive_imperfect">گذشتهٔ التزامی</string>
+    <string name="own_ru_nominative">حالت نهادی</string>
+    <string name="own_ru_genitive">حالت اضافی</string>
+    <string name="own_ru_dative">حالت برایی</string>
+    <string name="own_ru_accusative">حالت رایی</string>
+    <string name="own_ru_instrumental">حالت ابزاری</string>
+    <string name="own_ru_prepositional">حالت پیش‌اضافه‌ای</string>
+    <string name="own_ru_vocative">حالت ندایی</string>
+    <string name="own_ru_aspect_partner">جفت نمودی</string>
+    <string name="own_ru_imperfective">نمود ناقص</string>
+    <string name="own_ru_perfective">نمود کامل</string>
+    <string name="own_ru_indeclinable">صرف‌ناپذیر</string>
+    <string name="own_ru_short_forms">صورت‌های کوتاه</string>
+    <string name="own_ru_participle">صفت‌های فعلی</string>
+    <string name="own_ru_gerund">قید فعلی</string>
+    <string name="source_credit_en">انگلیسی. ویکی‌واژهٔ انگلیسی از طریق kaikki.org با مجوز CC BY-SA 4.0، Open English WordNet 2024 با مجوز CC BY 4.0، فرهنگ تلفظ CMU و جمله‌های Tatoeba با مجوز CC BY 2.0 FR. معنی‌های فارسی با هوش مصنوعی تولید شده‌اند.</string>
+    <string name="source_credit_it">ایتالیایی. ویکی‌واژهٔ انگلیسی از طریق kaikki.org و داده‌های بسامد wordfreq با مجوز CC BY-SA 4.0، و چند جمله از Tatoeba با مجوز CC BY 2.0 FR. معنی‌های فارسی با هوش مصنوعی تولید شده‌اند.</string>
+    <string name="source_credit_ru">روسی. ویکی‌واژهٔ انگلیسی از طریق kaikki.org و داده‌های بسامد wordfreq با مجوز CC BY-SA 4.0، و چند جمله از Tatoeba با مجوز CC BY 2.0 FR. معنی‌های فارسی با هوش مصنوعی تولید شده‌اند.</string>
+    <string name="own_compact_all_meanings">معنی‌های دیگر</string>
+    <string name="own_from_adjective">از صفت</string>
+    <string name="own_with_auxiliary">با %1$s</string>
+    <string name="own_verb_group_1">گروه اول</string>
+    <string name="own_verb_group_2">گروه دوم</string>
+    <string name="own_verb_group_3">گروه سوم</string>
+    <string name="own_transitive">گذرا</string>
+    <string name="own_intransitive">ناگذر</string>
+    <string name="own_show_n_more">نمایش %1$s مورد دیگر</string>
+    <string name="own_show_less">کمتر</string>
+    <string name="own_ru_animate">جاندار</string>
+    <string name="own_ru_inanimate">بی‌جان</string>
 </resources>

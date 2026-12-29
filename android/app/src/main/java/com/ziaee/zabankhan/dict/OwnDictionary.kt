@@ -21,14 +21,16 @@ private val accents = buildMap<Char, Char> {
         "ĝğġģ" to 'g', "ĥ" to 'h', "ìíîïĩīĭįǐ" to 'i', "ĵ" to 'j', "ķ" to 'k',
         "ĺļľ" to 'l', "ñńņň" to 'n', "òóôõöōŏőǒ" to 'o', "ŕŗř" to 'r',
         "śŝşš" to 's', "ţť" to 't', "ùúûüũūŭůűųǔ" to 'u', "ŵẁẃẅ" to 'w',
-        "ýÿŷ" to 'y', "źżž" to 'z').forEach { (letters, plain) -> letters.forEach { put(it, plain) } }
+        "ýÿŷ" to 'y', "źżž" to 'z', "ё" to 'е').forEach { (letters, plain) -> letters.forEach { put(it, plain) } }
 }
 
 fun normalizeDictionaryQuery(value: String): String = foldDictionaryQuery(value)
 
 private fun foldDictionaryQuery(value: String, distinctAccents: String = ""): String = buildString {
     value.lowercase().forEach { c ->
-        if (c.category != CharCategory.NON_SPACING_MARK && c.category != CharCategory.COMBINING_SPACING_MARK &&
+        // Decomposed й is a letter of its own, not an accented и.
+        if (c == '\u0306' && lastOrNull() == 'и') set(lastIndex, 'й')
+        else if (c.category != CharCategory.NON_SPACING_MARK && c.category != CharCategory.COMBINING_SPACING_MARK &&
             c.category != CharCategory.ENCLOSING_MARK) {
             append(if (c in distinctAccents) c else accents[c] ?: if (c == '’') '\'' else c)
         }
@@ -43,7 +45,9 @@ private fun dictionarySpelling(value: String): String =
     value.replace('’', '\'').trim().split(Regex("\\s+")).joinToString(" ")
 
 private fun dictionarySpellings(value: String, lang: LanguageSpec): List<String> {
-    val unquoted = value.trim { it.isWhitespace() || it in lang.dictionaryIgnoredPunctuation }
+    val trimmed = value.trim { it.isWhitespace() || it in lang.dictionaryIgnoredPunctuation }
+    // Stress marks are a reading aid; headwords are spelled without them.
+    val unquoted = if (lang.code == Languages.RUSSIAN.code) trimmed.replace("\u0301", "") else trimmed
     var rest = dictionarySpelling(
         if (lang.code == Languages.GERMAN.code) Normalizer.normalize(unquoted, Normalizer.Form.NFC)
         else unquoted.lowercase(),
@@ -63,10 +67,14 @@ private fun dictionarySpellings(value: String, lang: LanguageSpec): List<String>
     return candidates
 }
 
+// Shard file names stay a-z; must match shard_key in the dictionary builder.
+private val cyrillicShardLetters: Map<Char, Char> =
+    "абвгдежзийклмнопрстуфхцчшщъыьэюя".toList().zip("abvgdejziyklmnoprstufhcqww_y_eua".toList()).toMap()
+
 fun dictionaryShardKey(word: String, split: Set<String> = emptySet()): String {
     val first = normalizeDictionaryQuery(word).substringBefore(' ')
     var width = 2
-    fun key(size: Int) = first.take(size).map { if (it in 'a'..'z') it else '_' }.joinToString("").padEnd(size, '_')
+    fun key(size: Int) = first.take(size).map { if (it in 'a'..'z') it else cyrillicShardLetters[it] ?: '_' }.joinToString("").padEnd(size, '_')
     var result = key(width)
     while (result in split) { width += 1; result = key(width) }
     return result
@@ -104,7 +112,7 @@ data class MonolingualEntry(val word: String, val pos: String, val gender: Strin
 data class LearnerSense(val definition: String, val example: String = "", val register: String = "", val synonyms: List<String> = emptyList(), val antonyms: List<String> = emptyList())
 data class LearnerPhrase(val phrase: String, val definition: String)
 data class LearnerEntry(val word: String, val pos: String, val senses: List<LearnerSense>, val more: List<String>, val phrases: List<LearnerPhrase>, val pattern: String, val note: String, val family: List<String>)
-data class Sense(val en: String, val fa: String, val tags: List<String>, val examples: List<Example>, val synonyms: List<String>)
+data class Sense(val en: String, val fa: String, val tags: List<String>, val examples: List<Example>, val synonyms: List<String>, val antonyms: List<String> = emptyList())
 data class DictionaryHeadword(val word: String, val pos: String)
 private fun List<MonolingualEntry>.missingHeadwords(bilingual: List<Entry>): List<Entry> {
     val existing = bilingual.map { DictionaryHeadword(it.word, it.pos) }.toSet()
@@ -126,6 +134,9 @@ data class Entry(
     /** Prefix-negation partner (compréhensible ↔ incompréhensible); [negative] is true when this entry is the negated form. */
     val opposite: DictionaryHeadword? = null,
     val negative: Boolean = false,
+    /** English packs: UK IPA and plain family words (no part of speech). */
+    val ipaUk: String = "",
+    val familyWords: List<String> = emptyList(),
 ) {
     val rank: Int get() = if (freq > 0) 6 - freq else Int.MAX_VALUE
     val en: List<String> get() = senses.map { it.en }.filter(String::isNotBlank)
@@ -133,11 +144,11 @@ data class Entry(
     val formLabels: List<String> get() = forms.flatMap { (name, values) -> values.map { "$name: $it" } }
     val example: String? get() = senses.flatMap { it.examples }.firstOrNull()?.let { listOf(it.text, it.en, it.fa).filter(String::isNotBlank).joinToString("\t") }
 }
-internal fun Entry.wordFamilyMeaning(target: String, lang: LanguageSpec): String = when (target) {
-    lang.code -> learner?.senses?.firstOrNull { it.definition.isNotBlank() }?.definition
+internal fun Entry.wordFamilyMeaning(target: String, lang: LanguageSpec): String = when {
+    lang.isNativeTarget(target) -> learner?.senses?.firstOrNull { it.definition.isNotBlank() }?.definition
         ?: monolingualDefinitions.firstOrNull { it.definition.isNotBlank() }?.definition.orEmpty()
-    Languages.PERSIAN.code -> senses.firstOrNull { it.fa.isNotBlank() }?.fa.orEmpty()
-    Languages.ENGLISH.code -> senses.firstOrNull { it.en.isNotBlank() }?.en.orEmpty()
+    target == Languages.PERSIAN.code -> senses.firstOrNull { it.fa.isNotBlank() }?.fa.orEmpty()
+    target == Languages.ENGLISH.code -> senses.firstOrNull { it.en.isNotBlank() }?.en.orEmpty()
     else -> ""
 }
 
@@ -153,19 +164,55 @@ data class DictionaryDownload(
 internal fun LanguageSpec.isOfflineReady(main: DictionaryDownload?, definitions: DictionaryDownload?): Boolean =
     main?.complete == true && (monolingualPackId == null || definitions?.complete == true)
 
-internal fun Entry.displayDictionaryHeadword(lang: LanguageSpec): String {
-    if (!lang.dictionaryHeadwordArticles || pos !in setOf("noun", "proper noun")) return word
+/** The article of a noun with its separator ("la ", "l'"), or null when the spelling leaves it open. */
+internal fun Entry.headwordArticle(lang: LanguageSpec): String? {
+    val feminine = lang.dictionaryNounArticles["f"] ?: return null
+    if (pos != "noun" && !(lang.dictionaryHeadwordArticles && pos == "proper noun" && lang.dictionaryMasculineArticleRules.isEmpty())) return null
     if (lang.code == Languages.GERMAN.code) {
-        val articles = gender.split('/').mapNotNull(lang.dictionaryNounArticles::get).distinct()
-        return if (articles.isEmpty()) word else articles.joinToString("/") + " " + word
+        return gender.split('/').mapNotNull(lang.dictionaryNounArticles::get).distinct()
+            .takeIf { it.isNotEmpty() }?.joinToString("/", postfix = " ")
     }
-    val article = lang.dictionaryNounArticles[gender] ?: return word
+    val article = lang.dictionaryNounArticles[gender] ?: return null
     if (gender == "f") {
-        lang.dictionaryFeminineArticleOverrides[word.lowercase()]?.let { return "$it $word" }
-        if (lang.dictionaryUncertainFeminineArticle?.containsMatchIn(word) == true) return word
+        lang.dictionaryFeminineArticleOverrides[word.lowercase()]?.let { return "$it " }
+        if (lang.dictionaryUncertainFeminineArticle?.containsMatchIn(word) == true) return null
     }
-    return "$article $word"
+    // The first letters of an Italian noun choose its article: il libro, lo studente, l'amico, l'arte.
+    val rule = lang.dictionaryMasculineArticleRules.firstOrNull { it.initial.containsMatchIn(word) }
+    if (rule != null) return when {
+        rule.singular.endsWith("'") -> rule.singular
+        gender == "mf" -> "${rule.singular}/$feminine "
+        gender == "m" -> "${rule.singular} "
+        else -> "$article "
+    }
+    val initial = word.firstOrNull()?.lowercaseChar() ?: return null
+    return when {
+        gender == "p" || word.lowercase() in lang.dictionaryUnelidedHeadwords -> "$article "
+        initial in lang.dictionaryAmbiguousArticleInitials -> null
+        initial in lang.dictionaryElidingInitials -> "l'"
+        else -> "$article "
+    }
 }
+
+/** [plural] of a [gender] noun with its article, when the language has a fixed one. */
+internal fun withPluralArticle(plural: String, gender: String, lang: LanguageSpec): String {
+    val article = lang.dictionaryPluralArticles[gender] ?: lang.dictionaryNounArticles["p"] ?: return plural
+    if (plural.substringBefore(' ').lowercase() in lang.dictionaryLeadingArticles) return plural
+    val rule = lang.dictionaryMasculineArticleRules.firstOrNull { it.initial.containsMatchIn(plural) }
+    return when {
+        rule == null || gender == "f" -> "$article $plural"
+        gender == "mf" -> "${rule.plural}/${lang.dictionaryPluralArticles["f"]} $plural"
+        else -> "${rule.plural} $plural"
+    }
+}
+
+internal fun Entry.displayDictionaryHeadword(lang: LanguageSpec): String =
+    forms["stressed"]?.firstOrNull()?.takeIf(String::isNotBlank) ?: (headwordArticle(lang).orEmpty() + word)
+
+/** The learner layer is chosen per common meaning, so it wins; a few words per sense keep a rare sense from filling the line. */
+internal fun Entry.relatedWords(ofLearner: (LearnerSense) -> List<String>, ofSense: (Sense) -> List<String>): List<String> =
+    learner?.senses.orEmpty().map(ofLearner).takeIf { lists -> lists.any { it.isNotEmpty() } }.let { it ?: senses.map(ofSense) }
+        .flatMap { it.take(3) }.filter { it != word }.distinct().take(8)
 
 data class DictionaryIndex(
     val lang: String, val format: Int, val version: JsonElement, val entries: Int, val persian: Int,
@@ -242,10 +289,15 @@ fun decodeDictionaryEntry(element: JsonElement, audioPrefixes: List<String> = em
             val e = exampleRaw as? JsonArray ?: return@mapNotNull null
             Example(e.at(0).stringOrEmpty(), e.at(1).stringOrEmpty(), e.at(2).stringOrEmpty())
         }
-        Sense(s.at(0).stringOrEmpty(), s.at(1).stringOrEmpty(), s.at(2).stringList(), examples, s.at(3).stringList())
+        Sense(s.at(0).stringOrEmpty(), s.at(1).stringOrEmpty(), s.at(2).stringList(), examples, s.at(3).stringList(), s.at(5).stringList())
     }
-    val forms = (row.at(8) as? JsonObject).orEmpty().mapValues { (_, value) -> value.asStringList() }
-    val monolingual = (row.at(11) as? JsonArray).orEmpty().mapNotNull { raw ->
+    val forms = (row.at(8) as? JsonObject).orEmpty().mapValues { (key, value) ->
+        // The Italian pack writes "both" for verbs that take either helper verb.
+        value.asStringList().flatMap { if (key == "auxiliary" && it == "both") listOf("avere", "essere") else listOf(it) }
+    }
+    // English wire shape: slot 11 is family words (strings) and slot 12 the UK IPA string.
+    val english = (row.at(12) as? JsonPrimitive)?.isString == true
+    val monolingual = (row.at(11) as? JsonArray).takeIf { !english }.orEmpty().mapNotNull { raw ->
         when (raw) {
             is JsonPrimitive -> raw.contentOrNull?.takeIf(String::isNotBlank)?.let { MonolingualSense(it, emptyList()) }
             is JsonObject -> raw["definition"].stringOrEmpty().takeIf(String::isNotBlank)?.let {
@@ -261,7 +313,8 @@ fun decodeDictionaryEntry(element: JsonElement, audioPrefixes: List<String> = em
         if (word.isBlank() || pos.isBlank()) null else DictionaryHeadword(word, pos)
     }
     return Entry(row.at(0).longOrZero(), row.at(1).stringOrEmpty(), row.at(2).stringOrEmpty(), row.at(3).intOrZero(),
-        row.at(4).stringOrEmpty(), row.at(5).stringOrEmpty(), audio, senses, forms, row.at(9).stringList(), row.at(10).stringList(), monolingual, wordFamily = family)
+        row.at(4).stringOrEmpty(), row.at(5).stringOrEmpty(), audio, senses, forms, row.at(9).stringList(), row.at(10).stringList(), monolingual, wordFamily = family,
+        ipaUk = if (english) row.at(12).stringOrEmpty() else "", familyWords = if (english) row.at(11).stringList() else emptyList())
 }
 
 fun decodeDictionaryShard(element: JsonElement, audioPrefixes: List<String> = emptyList()): DictionaryShard {
@@ -445,7 +498,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
     }
     private suspend fun fetch(lang: LanguageSpec, name: String): String {
         if (name != "index") peerShard("${lang.code}/v2", name)?.let { return it }
-        val response = http.get("https://ziaeemehr.github.io/zabankhan-dict/${lang.code}/v2/$name.json")
+        val response = http.get("${lang.dictionaryBaseUrl}/${lang.code}/v2/$name.json")
         check(response.status.value in 200..299) { "Dictionary HTTP ${response.status.value}" }
         return response.bodyAsText()
     }
@@ -464,7 +517,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
         return DictionaryIndex(lang.code, 2, obj["version"] ?: JsonNull, obj["entries"].intOrZero(), obj["persian"].intOrZero(),
             obj["shards"].stringList(), (obj["split"] as? JsonObject).orEmpty(), obj["audio_prefixes"].stringList(),
             (obj["reverse"] as? JsonObject).orEmpty().mapValues { (_, keys) ->
-                keys.stringList().filter { it.matches(Regex("reverse-[a-z]+-[0-9a-f]{4}")) }
+                keys.stringList().filter { it.matches(Regex("reverse-[a-z]+-(?:[0-9a-f]{4}){1,2}")) }
             })
     }
 
@@ -528,7 +581,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
             }
         }
         val fresh = try {
-            val response = http.get("https://ziaeemehr.github.io/zabankhan-dict/$pack/v1/index.json")
+            val response = http.get("${lang.dictionaryBaseUrl}/$pack/v1/index.json")
             if (response.status.value !in 200..299) null else {
                 val raw = response.bodyAsText()
                 val index = decodeIndex(raw, lang, 1)
@@ -557,7 +610,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
             if (valid != null) return cached
         }
         val raw = peerShard("$pack/v1", key) ?: run {
-            val response = http.get("https://ziaeemehr.github.io/zabankhan-dict/$pack/v1/$key.json")
+            val response = http.get("${lang.dictionaryBaseUrl}/$pack/v1/$key.json")
             if (response.status.value !in 200..299) return null
             response.bodyAsText()
         }
@@ -676,6 +729,24 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
             DictionaryLookup(word, enriched, via, idioms)
         }
     }
+    /** The entries of [expressions] that the pack has, by expression. */
+    suspend fun expressionEntries(expressions: List<String>, lang: LanguageSpec): Map<String, Entry> = withContext(Dispatchers.IO) {
+        if (expressions.isEmpty()) return@withContext emptyMap()
+        mutex.withLock {
+            val index = index(lang, refresh = false)
+            val shards = expressions.map { dictionaryShardKey(it, index.split.keys) }.distinct()
+                .filter { it in index.shards }.associateWith { safeShard(lang, index, it) }
+            val definitions = monolingualEntries(lang, expressions).groupBy { it.word }
+            expressions.mapNotNull { expression ->
+                val found = shards[dictionaryShardKey(expression, index.split.keys)]?.entries?.firstOrNull { it.word == expression }
+                    ?: return@mapNotNull null
+                expression to found.copy(monolingualDefinitions = found.monolingualDefinitions.ifEmpty {
+                    definitions[expression].orEmpty().flatMap { it.senses }
+                })
+            }.toMap()
+        }
+    }
+
     suspend fun wordFamily(entry: Entry, lang: LanguageSpec): List<Entry> = withContext(Dispatchers.IO) {
         if (entry.wordFamily.isEmpty()) return@withContext emptyList()
         mutex.withLock {
@@ -744,6 +815,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
     suspend fun search(prefix: String, lang: LanguageSpec, limit: Int = 30, target: String = Languages.ENGLISH.code): List<Entry> {
         val exact = searchSpelling(prefix, lang, limit, target)
         if (lang.matchDistinctAccents.isEmpty() || exact.size >= limit ||
+            !lang.dictionarySearchFoldsTypedAccents &&
             lang.matchDistinctAccents.any { it in dictionaryMatchKey(prefix, lang) }) return exact
         val fallback = searchSpelling(prefix, lang.copy(matchDistinctAccents = ""), limit, target)
         return (exact + fallback).distinctBy { it.id }.take(limit)
@@ -802,7 +874,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
             val exactMatches = (direct + supplemental + redirected).distinctBy { it.id }
                 .let { if (preferCase) it.typedSpellingsFirst(spellings, chosenRedirects) else it }
             val matches = (exactMatches + prefixMatches.sortedBy { it.rank }).distinctBy { it.id }.take(limit)
-            if (target != lang.code) return@withLock matches
+            if (!lang.isNativeTarget(target)) return@withLock matches
             val words = matches.map { it.word }.distinct()
             val definitions = monolingualEntries(lang, words).groupBy { DictionaryHeadword(it.word, it.pos) }
             val learners = try { learnerEntries(lang, words) }
@@ -834,15 +906,20 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
             if (!lang.ownDictionaryAvailable || query.isEmpty() || limit <= 0) return@withContext emptyList()
             mutex.withLock {
                 val idx = index(lang, checkReverse = true)
-                val key = "reverse-fa-${query.first().code.toString(16).padStart(4, '0')}"
-                if (key !in idx.reverse[Languages.PERSIAN.code].orEmpty()) return@withLock emptyList()
+                val shards = idx.reverse[Languages.PERSIAN.code].orEmpty()
+                fun hex(c: Char) = c.code.toString(16).padStart(4, '0')
+                // Oversized first-letter shards (English) are split by the first two letters; the one-letter shard then
+                // holds only meanings of a single letter.
+                val key = query.getOrNull(1)?.let { "reverse-fa-${hex(query.first())}${hex(it)}" }?.takeIf { it in shards }
+                    ?: "reverse-fa-${hex(query.first())}".takeIf { it in shards }
+                    ?: return@withLock emptyList()
                 val path = directory(lang) / "$key.json"
                 val cached = recentReverseShard
                 val rows = if (cached?.first == path) cached.second else reverseShard(lang, key).also {
                     recentReverseShard = path to it
                 }
                 val hits = rows.searchPersian(query, limit)
-                if (!lang.dictionaryHeadwordArticles) return@withLock hits
+                if (lang.dictionaryNounArticles.isEmpty()) return@withLock hits
                 // Reverse rows have no gender. Read each relevant forward shard once for noun articles.
                 val entriesByShard = mutableMapOf<String, Map<Long, Entry>>()
                 hits.map { hit ->
@@ -923,8 +1000,8 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
 
 
     /** Build number of the pack on the website, or null when offline. */
-    private suspend fun publishedBuild(dir: String): Long? = try {
-        val response = http.get("https://ziaeemehr.github.io/zabankhan-dict/$dir/index.json")
+    private suspend fun publishedBuild(lang: LanguageSpec, dir: String): Long? = try {
+        val response = http.get("${lang.dictionaryBaseUrl}/$dir/index.json")
         if (response.status.value !in 200..299) null
         else (json.parseToJsonElement(response.bodyAsText()).jsonObject["version"] as? JsonPrimitive)?.longOrNull
     } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null }
@@ -954,7 +1031,7 @@ class OwnDictionary(private val http: HttpClient, private val root: Path, privat
                 val peerBuild = (version as? JsonPrimitive)?.longOrNull
                 if (ownBuild != null && peerBuild != null && ownBuild > peerBuild) return@mapNotNull null
                 // Nor may an outdated sibling pack count as complete here: it would never be refreshed.
-                val published = publishedBuild(dir)
+                val published = publishedBuild(lang, dir)
                 if (own != version && published != null && peerBuild != null && published > peerBuild) return@mapNotNull null
                 val missing = if (own == version) keys.filterNot { fs.exists(base / "$it.json") } else keys
                 if (missing.isEmpty()) null else Triple(dir, raw, missing).also {

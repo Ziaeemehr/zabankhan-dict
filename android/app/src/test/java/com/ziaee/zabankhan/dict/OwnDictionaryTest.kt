@@ -26,6 +26,8 @@ class OwnDictionaryTest {
         assertEquals("recent_es", Languages.SPANISH.recentKey)
         assertEquals(Languages.GERMAN, Languages.byCode("DE"))
         assertEquals("recent_de", Languages.GERMAN.recentKey)
+        assertEquals(listOf("fr", "en", "es", "de", "it", "ru"), Languages.learnable.map { it.code })
+        assertEquals(Languages.RUSSIAN, Languages.byCode("ru"))
     }
 
     @Test fun spanishSearchFallsBackToEnyeButLookupKeepsSpellingsSeparate() = runTest {
@@ -812,6 +814,94 @@ class OwnDictionaryTest {
             http.close()
             fs.deleteRecursively(root, mustExist = false)
         }
+    }
+
+    @Test fun italianHeadwordsAndPluralsTakeTheRightArticle() {
+        val lang = Languages.ITALIAN
+        fun shown(word: String, gender: String, pos: String = "noun") =
+            Entry(1, word, pos, 1, "", gender, "", emptyList(), emptyMap(), emptyList(), emptyList()).displayDictionaryHeadword(lang)
+        assertEquals(listOf("il libro", "lo studente", "lo zio", "l'amico", "l'hotel", "la casa", "la scuola", "l'arte", "l'insegnante", "lo/la psicologo", "il/la cantante"),
+            listOf(shown("libro", "m"), shown("studente", "m"), shown("zio", "m"), shown("amico", "m"), shown("hotel", "m"), shown("casa", "f"),
+                shown("scuola", "f"), shown("arte", "f"), shown("insegnante", "mf"), shown("psicologo", "mf"), shown("cantante", "mf")))
+        assertEquals("Roma", shown("Roma", "f", "proper noun"))
+        assertEquals(listOf("i libri", "gli studenti", "gli amici", "le arti", "gli/le insegnanti"),
+            listOf(withPluralArticle("libri", "m", lang), withPluralArticle("studenti", "m", lang), withPluralArticle("amici", "m", lang),
+                withPluralArticle("arti", "f", lang), withPluralArticle("insegnanti", "mf", lang)))
+        assertEquals("los libros", withPluralArticle("libros", "m", Languages.SPANISH))
+    }
+
+    @Test fun italianAndRussianPacksComeFromTheirRepositoryAndFoldAccentsAndStress() = runTest {
+        val fs = FileSystem.SYSTEM
+        val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-it-ru-${Random.nextLong()}"
+        val http = HttpClient(MockEngine { request ->
+            respond(when (request.url.encodedPath) {
+                "/zabankhan-langs/it/v2/index.json" -> """{"lang":"it","format":2,"version":1,"shards":["pe"]}"""
+                "/zabankhan-langs/it/v2/pe.json" -> """{"entries":[[1,"perché","adverb",5,"","","",[["why","چرا",[],[],[],["poiché"]]],{"auxiliary":"both"}]]}"""
+                "/zabankhan-langs/ru/v2/index.json" -> """{"lang":"ru","format":2,"version":1,"shards":["mo","re"]}"""
+                "/zabankhan-langs/ru/v2/mo.json" -> """{"entries":[[1,"молоко","noun",5,"","n","",[],{"stressed":["молоко́"]}],[2,"мой","pronoun",5]]}"""
+                "/zabankhan-langs/ru/v2/re.json" -> """{"entries":[[3,"ребёнок","noun",5,"","m"]]}"""
+                else -> error("Unexpected request: ${request.url}")
+            })
+        })
+        try {
+            val dictionary = OwnDictionary(http, root, fs, readAsset = { error("No assets") })
+            for (typed in listOf("perché", "perchè", "perche")) {
+                assertEquals(listOf("perché"), dictionary.search(typed, Languages.ITALIAN).map { it.word }, typed)
+            }
+            val why = dictionary.lookup("perché", Languages.ITALIAN).entries.single()
+            assertEquals(listOf("poiché"), why.senses.single().antonyms)
+            assertEquals(listOf("avere", "essere"), why.forms["auxiliary"])
+            assertEquals("молоко́", dictionary.lookup("молоко́", Languages.RUSSIAN).entries.single().displayDictionaryHeadword(Languages.RUSSIAN))
+            assertEquals(listOf("ребёнок"), dictionary.search("ребенок", Languages.RUSSIAN).map { it.word })
+            assertEquals(listOf("мой"), dictionary.lookup("мо\u0438\u0306", Languages.RUSSIAN).entries.map { it.word })
+        } finally {
+            http.close()
+            fs.deleteRecursively(root, mustExist = false)
+        }
+    }
+
+    @Test fun russianShardKeysCasesAndPronouns() {
+        assertEquals(listOf("id", "mol", "wu"), listOf(dictionaryShardKey("идти"), dictionaryShardKey("молоко", setOf("mo")), dictionaryShardKey("щука")))
+        val rows = russianCaseRows(mapOf("genitive" to listOf("дома", "домов"), "nominative" to listOf("дом")))
+        assertEquals(listOf("nominative" to listOf("дом", ""), "genitive" to listOf("дома", "домов")), rows)
+        assertEquals(listOf("он", "она", "оно", "они"), tensePronouns("past", Languages.RUSSIAN))
+        assertEquals("я", tensePronouns("present", Languages.RUSSIAN).first())
+    }
+
+    @Test fun englishPackShowsItsOwnMeaningsAndSearchesPersianByTwoLetters() = runTest {
+        val lang = Languages.ENGLISH
+        val repository = java.io.File("../..")
+        val fs = FileSystem.SYSTEM
+        val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "dictionary-english-pack-${Random.nextLong()}"
+        val http = HttpClient(MockEngine { request ->
+            respond(repository.resolve(request.url.encodedPath.substringAfter("/zabankhan-dict/")).readText())
+        })
+        try {
+            val dictionary = OwnDictionary(http, root, fs, readAsset = { error("No English assets") })
+            assertFalse(lang.isNativeTarget("en"))
+            assertEquals("fa", MeaningTarget.NATIVE.resolve(lang))
+            val went = dictionary.lookup("went", lang)
+            assertTrue(went.via.any { it.lemma == "go" && it.pos == "verb" })
+            val child = dictionary.lookup("children", lang).entries.first { it.word == "child" && it.pos == "noun" }
+            assertTrue(child.monolingualDefinitions.isEmpty())
+            assertEquals("/tʃaɪld/", child.ipa)
+            assertTrue(child.ipaUk.startsWith("/tʃ"))
+            assertTrue("childhood" in child.familyWords)
+            assertTrue(child.wordFamilyMeaning("en", lang).startsWith("A person"))
+            assertTrue(child.wordFamilyMeaning("fa", lang).startsWith("کودک"))
+            assertTrue(dictionary.searchPersian("بازو", lang).any { it.headword.word == "arm" })
+        } finally {
+            http.close()
+            fs.deleteRecursively(root, mustExist = false)
+        }
+    }
+
+    @Test fun tappedWordsKeepStressMarksAndEnglishContractions() {
+        assertEquals("иду́т", wordAt("Э́ти часы́ не иду́т.", 15, Languages.RUSSIAN))
+        assertEquals("don't", wordAt("I don't know", 3, Languages.ENGLISH))
+        assertEquals("John", wordAt("John's 'book'", 1, Languages.ENGLISH))
+        assertEquals("book", wordAt("John's 'book'", 9, Languages.ENGLISH))
+        assertEquals("homme", wordAt("l'homme", 4, Languages.FRENCH))
     }
 }
 

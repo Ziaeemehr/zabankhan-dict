@@ -1,5 +1,8 @@
 package com.ziaee.zabankhan.dict
 
+/** Masculine articles of nouns whose first letters match [initial]; the first matching rule wins. */
+data class DictionaryArticleRule(val initial: Regex, val singular: String, val plural: String)
+
 /** Language-specific dictionary behavior and display settings. */
 data class LanguageSpec(
     val code: String,
@@ -23,7 +26,21 @@ data class LanguageSpec(
     val dictionaryUncertainFeminineArticle: Regex? = null,
     val dictionaryPluralArticles: Map<String, String> = emptyMap(),
     val dictionaryPronouns: List<String> = emptyList(),
+    val dictionaryMasculineArticleRules: List<DictionaryArticleRule> = emptyList(),
+    val dictionaryElidingInitials: String = "",
+    /** First letters whose spelling does not tell whether they block elision; such nouns get no article. */
+    val dictionaryAmbiguousArticleInitials: String = "",
+    val dictionaryUnelidedHeadwords: Set<String> = emptySet(),
+    /** Search also offers other accents when the typed word has one: "perchè" finds "perché". */
+    val dictionarySearchFoldsTypedAccents: Boolean = false,
+    /** Repository whose website serves this language's packs. */
+    val contentRepo: String = "zabankhan-dict",
 ) {
+    val dictionaryBaseUrl get() = "https://ziaeemehr.github.io/$contentRepo"
+
+    /** True when [target] asks for this language's own definitions; English meanings of English words are ordinary senses. */
+    fun isNativeTarget(target: String) = target == code && code != "en"
+
     val recentKey get() = if (code == "fr") "recent" else "recent_$code"
 }
 
@@ -35,6 +52,10 @@ object Languages {
         conjugationUrlTemplate = "https://conjugator.reverso.net/conjugation-french-verb-{word}.html",
         ownDictionaryAvailable = true,
         dictionaryLeadingArticles = setOf("le", "la", "les", "un", "une", "du", "des", "l'"),
+        dictionaryNounArticles = mapOf("m" to "le", "f" to "la", "mf" to "le/la", "p" to "les"),
+        dictionaryElidingInitials = "aàâæeéèêëiîïoôœuùûü",
+        dictionaryAmbiguousArticleInitials = "hy",
+        dictionaryUnelidedHeadwords = setOf("onze", "oui", "un"),
         hasBundledDictionaryLinks = true,
         monolingualPackId = "fr/monolingual",
         learnerPackId = "fr/learner",
@@ -77,10 +98,49 @@ object Languages {
         dictionaryNounArticles = mapOf("m" to "der", "f" to "die", "n" to "das", "p" to "die"),
         dictionaryPronouns = listOf("ich", "du", "er/sie/es", "wir", "ihr", "sie/Sie"),
     )
-    val learnable = listOf(FRENCH, SPANISH, GERMAN)
+    val ENGLISH = LanguageSpec(
+        code = "en", ttsLocale = "en-US",
+        approximateEntriesThousands = 97, approximatePackMegabytes = 59,
+        ownDictionaryAvailable = true,
+        onlineVoice = "en-US-AriaNeural",
+        conjugationUrlTemplate = "https://conjugator.reverso.net/conjugation-english-verb-{word}.html",
+        dictionaryLeadingArticles = setOf("the", "a", "an"),
+    )
+    val ITALIAN = LanguageSpec(
+        code = "it", ttsLocale = "it-IT",
+        approximateEntriesThousands = 32, approximatePackMegabytes = 28,
+        ownDictionaryAvailable = true,
+        experimental = true,
+        onlineVoice = "it-IT-IsabellaNeural",
+        conjugationUrlTemplate = "https://conjugator.reverso.net/conjugation-italian-verb-{word}.html",
+        dictionaryLeadingArticles = setOf("il", "lo", "la", "i", "gli", "le", "l'", "un", "uno", "una", "un'"),
+        dictionaryIgnoredPunctuation = "«»?!",
+        matchDistinctAccents = "èéàìòù",
+        dictionarySearchFoldsTypedAccents = true,
+        dictionaryHeadwordArticles = true,
+        dictionaryNounArticles = mapOf("m" to "il", "f" to "la", "mf" to "il/la"),
+        dictionaryMasculineArticleRules = listOf(
+            DictionaryArticleRule(Regex("^(?:s[^aeiouàèéìòù]|[zx]|gn|pn|ps|[iy][aeiou])", RegexOption.IGNORE_CASE), "lo", "gli"),
+            DictionaryArticleRule(Regex("^[aàeèéiìoòuùh]", RegexOption.IGNORE_CASE), "l'", "gli"),
+        ),
+        dictionaryPluralArticles = mapOf("m" to "i", "f" to "le", "mf" to "i/le"),
+        dictionaryPronouns = listOf("io", "tu", "lui/lei", "noi", "voi", "loro"),
+        contentRepo = "zabankhan-langs",
+    )
+    val RUSSIAN = LanguageSpec(
+        code = "ru", ttsLocale = "ru-RU",
+        approximateEntriesThousands = 27, approximatePackMegabytes = 47,
+        ownDictionaryAvailable = true,
+        experimental = true,
+        onlineVoice = "ru-RU-SvetlanaNeural",
+        conjugationUrlTemplate = "https://conjugator.reverso.net/conjugation-russian-verb-{word}.html",
+        dictionaryIgnoredPunctuation = "«»„“?!",
+        dictionaryPronouns = listOf("я", "ты", "он/она/оно", "мы", "вы", "они"),
+        contentRepo = "zabankhan-langs",
+    )
+    val learnable = listOf(FRENCH, ENGLISH, SPANISH, GERMAN, ITALIAN, RUSSIAN)
 
     fun byCode(code: String?): LanguageSpec = learnable.firstOrNull { it.code == code?.lowercase() } ?: FRENCH
 
     val PERSIAN = LanguageSpec("fa", "fa-IR")
-    val ENGLISH = LanguageSpec("en", "en-US", dictionaryLeadingArticles = setOf("the", "a", "an"))
 }

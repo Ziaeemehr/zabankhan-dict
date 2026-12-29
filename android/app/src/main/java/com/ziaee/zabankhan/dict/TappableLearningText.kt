@@ -70,7 +70,7 @@ fun TappableLearningText(
                                         val offset = result.getOffsetForPosition(change.position)
                                         val handled = offsetTap?.invoke(offset) == true
                                         if (handled) selectionResets++
-                                        val word = if (handled) "" else wordAt(text, offset).orEmpty()
+                                        val word = if (handled) "" else wordAt(text, offset, language).orEmpty()
                                         if (word.isNotBlank()) {
                                             selectionResets++
                                             wordTap(word)
@@ -85,7 +85,7 @@ fun TappableLearningText(
                     detectTapGestures { pos ->
                         val result = layout ?: return@detectTapGestures
                         val offset = result.getOffsetForPosition(pos)
-                        val word = if (offsetTap?.invoke(offset) == true) "" else wordAt(text, offset).orEmpty()
+                        val word = if (offsetTap?.invoke(offset) == true) "" else wordAt(text, offset, language).orEmpty()
                         if (word.isNotBlank()) wordTap(word)
                     }
                 }
@@ -101,14 +101,21 @@ fun TappableLearningText(
     if (selectable) Box(modifier, contentAlignment = Alignment.CenterStart) { key(selectionResets) { SelectionContainer { content(Modifier) } } } else content(modifier)
 }
 
-/** The word around [offset]; apostrophes split elisions ("l'homme" gives "homme"), hyphens stay inside words. */
-internal fun wordAt(text: String, offset: Int): String? {
-    fun inWord(c: Char) = c.isLetterOrDigit() || c == '-'
+/**
+ * The word around [offset]; hyphens stay inside words. Apostrophes split elisions ("l'homme" gives "homme"), but
+ * belong to English contractions ("don't"), whose possessive "'s" is dropped.
+ */
+internal fun wordAt(text: String, offset: Int, lang: LanguageSpec): String? {
+    val english = lang.code == Languages.ENGLISH.code
+    // Combining marks carry the stress in Russian examples.
+    fun inWord(c: Char) = c.isLetterOrDigit() || c == '-' || c.category == CharCategory.NON_SPACING_MARK ||
+        english && c in "'’"
     var at = offset.coerceIn(0, text.length)
     if (at == text.length || !inWord(text[at])) at -= 1
     if (at < 0 || !inWord(text[at])) return null
     var start = at; var end = at + 1
     while (start > 0 && inWord(text[start - 1])) start--
     while (end < text.length && inWord(text[end])) end++
-    return text.substring(start, end).trim('-').ifBlank { null }
+    val word = text.substring(start, end).trim('-', '\'', '’')
+    return (if (english) word.removeSuffix("'s").removeSuffix("’s") else word).ifBlank { null }
 }

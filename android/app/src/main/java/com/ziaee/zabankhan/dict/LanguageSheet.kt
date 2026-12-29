@@ -38,6 +38,8 @@ internal fun languageName(code: String): String = stringResource(when (code) {
     "es" -> R.string.language_spanish
     "de" -> R.string.language_german
     "en" -> R.string.language_english
+    "it" -> R.string.language_italian
+    "ru" -> R.string.language_russian
     else -> R.string.language_persian
 })
 
@@ -90,7 +92,7 @@ internal fun LanguageFlag(lang: LanguageSpec) {
     val outline = MaterialTheme.colorScheme.outlineVariant
     Canvas(Modifier.size(30.dp).clip(CircleShape)) {
         fun stripe(color: Long, start: Float, end: Float) {
-            val vertical = lang.code == "fr"
+            val vertical = lang.code == "fr" || lang.code == "it"
             drawRect(
                 Color(color),
                 topLeft = if (vertical) Offset(size.width * start, 0f) else Offset(0f, size.height * start),
@@ -112,6 +114,33 @@ internal fun LanguageFlag(lang: LanguageSpec) {
                 drawRect(Color(0xFFD6202B))
                 stripe(0xFF1A1A1A, 0f, 1f / 3)
                 stripe(0xFFF4C400, 2f / 3, 1f)
+            }
+            "it" -> {
+                drawRect(Color(0xFFFFFFFF))
+                stripe(0xFF138A4B, 0f, 1f / 3)
+                stripe(0xFFCE2B37, 2f / 3, 1f)
+            }
+            "ru" -> {
+                drawRect(Color(0xFFFFFFFF))
+                stripe(0xFF1C4FA1, 1f / 3, 2f / 3)
+                stripe(0xFFD52B1E, 2f / 3, 1f)
+            }
+            "en" -> {
+                val white = Color(0xFFFFFFFF)
+                val red = Color(0xFFC8102E)
+                fun cross(color: Color, width: Float) {
+                    drawLine(color, Offset(center.x, 0f), Offset(center.x, size.height), size.width * width)
+                    drawLine(color, Offset(0f, center.y), Offset(size.width, center.y), size.width * width)
+                }
+                fun diagonals(color: Color, width: Float) {
+                    drawLine(color, Offset.Zero, Offset(size.width, size.height), size.width * width)
+                    drawLine(color, Offset(size.width, 0f), Offset(0f, size.height), size.width * width)
+                }
+                drawRect(Color(0xFF012169))
+                diagonals(white, .2f)
+                diagonals(red, .07f)
+                cross(white, .34f)
+                cross(red, .2f)
             }
         }
         val stroke = 1.dp.toPx()
